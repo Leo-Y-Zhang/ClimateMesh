@@ -223,14 +223,18 @@ git clone https://github.com/Leo-Y-Zhang/ClimateMesh.git
 cd ClimateMesh
 
 # One-command setup (creates .venv, installs deps, runs smoke test)
-chmod +x setup_pi.sh && ./setup_pi.sh
+./setup_pi.sh
+
+# With a Vernier Go Direct Weather sensor on USB, starting at boot (no screen needed)
+./setup_pi.sh --hardware --service
 ```
 
 Or do it manually with the Quick start steps above. Physical sensors are **not**
-required — the demo runs on simulation. To connect a real Vernier Go Direct
-Weather sensor later, follow [docs/hardware_driver_setup.md](docs/hardware_driver_setup.md)
-(it covers the exact `godirect` + `gdx` install and a "sensor not detected"
-troubleshooting guide).
+required — the demo runs on simulation. `--hardware` installs the Vernier
+driver, its `gdx` helper and the USB permission rule; `--service` starts the
+engine and both dashboards at boot with nobody logged in. Add `--dry-run` to
+see every step first. [docs/hardware_driver_setup.md](docs/hardware_driver_setup.md)
+explains both and has a "sensor not detected" troubleshooting guide.
 
 The dashboard has no login, so it listens on `127.0.0.1` only and is never put
 on the LAN. To watch it from a laptop, forward the port over SSH:
@@ -309,7 +313,7 @@ python scripts/pi_day.py
 ```
 
 This writes a Markdown report and matching JSON under
-`evidence/pi-day/<UTC-date>-<hostname-hash8>`. It measures the platform, RAM,
+`evidence/pi-day/<UTC-date>-<UTC-time>-<hostname-hash8>`, one pair per run. It measures the platform, RAM,
 SoC temperature before/after and throttling where available; times the full
 test suite, CI benchmark, judge validation and hardware read; then runs the
 engine in `auto` mode for 60 seconds and records the **actual DB sources** and
