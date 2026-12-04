@@ -160,3 +160,29 @@ def test_real_events_missing_outputs_show_generation_command(monkeypatch, tmp_pa
     at = _render()
     assert not at.exception, [e.message for e in at.exception]
     assert any("python scripts/replay_event.py --all" in c.value for c in at.code)
+
+
+def _hardware_panel_text() -> str:
+    at = _render()
+    assert not at.exception, [e.message for e in at.exception]
+    return " ".join(m.value for m in at.tabs[5].markdown)
+
+
+def test_hardware_panel_says_a_device_is_being_read_when_one_is():
+    # Seen on the real Pi 5: with the GDX-WTHR live, the panel still said
+    # "awaiting a device" under its own "a physical device has actually
+    # opened" banner.
+    readings = SimulatedAdapter(demo=True).read_all("none", tick=0.0)
+    readings[0] = {**readings[0], "source": "hardware", "quality_flag": "estimated"}
+    insert_readings(readings)
+    text = _hardware_panel_text()
+    assert "awaiting a device" not in text
+    assert "reading a physical device now" in text
+    assert "./setup_pi.sh --hardware" in text
+
+
+def test_hardware_panel_still_awaits_a_device_without_one():
+    insert_readings(SimulatedAdapter(demo=True).read_all("none", tick=0.0))
+    text = _hardware_panel_text()
+    assert "awaiting a device" in text
+    assert "reading a physical device now" not in text

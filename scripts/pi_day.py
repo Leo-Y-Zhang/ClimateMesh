@@ -387,7 +387,13 @@ def main(argv=None) -> int:
     # Sanitize every string, including exceptions and captured command output.
     report = sanitize(report)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    stem = args.output_dir / f"{started:%Y-%m-%d}-{report['hostname_hash']}"
+    # One file pair per run: a later run the same day must never replace the
+    # report of an earlier one (a failure is evidence too).
+    base = f"{started:%Y-%m-%d-%H%M%S}-{report['hostname_hash']}"
+    stem, n = args.output_dir / base, 1
+    while stem.with_suffix(".json").exists() or stem.with_suffix(".md").exists():
+        n += 1
+        stem = args.output_dir / f"{base}-{n}"
     stem.with_suffix(".json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
