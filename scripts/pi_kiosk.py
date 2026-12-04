@@ -52,6 +52,12 @@ def systemd_quote(path: Path) -> str:
     )
 
 
+def systemd_path(path: Path) -> str:
+    # Path settings such as WorkingDirectory= take the path bare: systemd
+    # rejects a quoted one as "not absolute". Only % needs escaping.
+    return str(path).replace("%", "%%")
+
+
 def configure(*, uninstall: bool = False, dry_run: bool = False) -> None:
     home = Path.home()
     config = home / ".config"
@@ -117,7 +123,7 @@ def configure(*, uninstall: bool = False, dry_run: bool = False) -> None:
         }
     write(state_file, json.dumps(state, indent=2) + "\n")
     python = systemd_quote(ROOT / ".venv/bin/python")
-    working = systemd_quote(ROOT)
+    working = systemd_path(ROOT)
     write(
         unit_dir / UNITS[0],
         f"""[Unit]
@@ -199,7 +205,7 @@ exit 1
 def headless_units() -> dict[str, str]:
     """Engine, dashboard and street display, all local-only, restarted on failure."""
     python = systemd_quote(ROOT / ".venv/bin/python")
-    working = systemd_quote(ROOT)
+    working = systemd_path(ROOT)
     streamlit = "-m streamlit run {} --server.headless true --server.address 127.0.0.1 --server.port {}"
 
     def unit(description, command, after=""):

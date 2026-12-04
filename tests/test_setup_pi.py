@@ -65,3 +65,36 @@ def test_kiosk_and_service_are_exclusive(tmp_path, monkeypatch):
         cwd=tmp_path, capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 2
+
+
+def _working_directories(unit_dir: Path) -> dict[str, str]:
+    found = {}
+    for unit in sorted(unit_dir.glob("climate-mesh-*.service")):
+        line = next(l for l in unit.read_text().splitlines()
+                    if l.startswith("WorkingDirectory="))
+        found[unit.name] = line.split("=", 1)[1]
+    return found
+
+
+@pytest.mark.parametrize("headless", [True, False], ids=["service", "kiosk"])
+def test_units_have_a_working_directory_systemd_accepts(tmp_path, monkeypatch, headless):
+    # On the real Pi systemd refused every unit: 'WorkingDirectory= path is
+    # not absolute: "/home/..."'. It takes the path bare, never quoted.
+    from scripts import pi_kiosk
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: None)
+    if headless:
+        pi_kiosk.configure_headless()
+    else:
+        pi_kiosk.configure()
+    found = _working_directories(tmp_path / ".config/systemd/user")
+    assert len(found) == (3 if headless else 2)
+    for name, path in found.items():
+        assert path == str(pi_kiosk.ROOT), (name, path)
+
+
+def test_working_directory_escapes_percent_for_systemd():
+    from scripts.pi_kiosk import systemd_path
+
+    assert systemd_path(Path("/home/a b/100%/cm")) == "/home/a b/100%%/cm"
