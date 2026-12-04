@@ -26,8 +26,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 # Force UTF-8 console output so plain-English alerts (with °, —, etc.) render
@@ -211,8 +213,23 @@ def wants_deterministic_data(mode: str, judge_mode: bool) -> bool:
     return mode == "demo" or (judge_mode and mode == "simulation")
 
 
+def install_signal_handlers() -> None:
+    """Make Ctrl-C and SIGTERM stop the engine cleanly, closing the sensor.
+
+    A process started in the background by a non-interactive shell inherits
+    SIGINT *ignored*, so ``kill -INT`` (pi_day's stop) never reached it; and
+    SIGTERM (``systemctl stop``, ``kill``) ended it without closing the Vernier
+    device. Both now take the normal Ctrl-C path.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        return
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, lambda signum, frame: signal.raise_signal(signal.SIGINT))
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    install_signal_handlers()
     adapter = None
     try:
         demo = wants_deterministic_data(args.mode, args.judge_mode)
