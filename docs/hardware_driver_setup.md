@@ -31,23 +31,31 @@ Python path — i.e. placed in the project root — **and** the `godirect` packa
 it depends on installed via pip. Installing only `godirect` is not enough; the
 `from gdx import gdx` import will fail until the `gdx/` helper is present.
 
-## Tested Raspberry Pi 5 install (exact commands)
+## Tested Raspberry Pi 5 install
 
-These are the commands `setup_pi.sh` prints, run from the repository root inside
-your virtual environment:
+On the Pi, from the repository root:
 
 ```bash
-# 1. Low-level Vernier driver + (optional) the ADC stack for the planned
-#    MQ-7 air-quality channel, which the adapter does not read yet.
-pip install godirect adafruit-blinka adafruit-circuitpython-ads1x15
-
-# 2. The gdx helper module (NOT on PyPI) — copy it into the project root.
-git clone --depth 1 https://github.com/VernierST/godirect-examples.git /tmp/gdx-src
-cp -r /tmp/gdx-src/python/gdx ./gdx
-
-# 3. (Only when wiring the planned MQ-7 air-quality channel) enable the I2C bus.
-sudo raspi-config nonint do_i2c 0
+./setup_pi.sh --hardware
 ```
+
+Tested on a Raspberry Pi 5 (2 GB) running Raspberry Pi OS Lite 64-bit (Debian 13
+"trixie", Python 3.13) with a GDX-WTHR on USB. Besides the normal environment it:
+
+1. installs `godirect` into the virtual environment;
+2. fetches the `gdx` helper from Vernier's `godirect-examples` repository at a
+   pinned commit and copies it to `./gdx` (skipped if `./gdx/gdx.py` exists);
+3. writes `/etc/udev/rules.d/99-vernier.rules`, which gives the `plugdev` group
+   access to Vernier USB devices (vendor `08f7`), and adds you to `plugdev` if
+   needed. Over SSH, or from a boot service, there is no desktop session to
+   grant USB access, so without this rule the device does not open;
+4. runs `python scripts/test_hardware_read.py`.
+
+Preview every step with `./setup_pi.sh --hardware --dry-run`.
+
+The planned MQ-7 air-quality channel is not read by the adapter yet; when it
+is wired, it also needs `pip install adafruit-blinka adafruit-circuitpython-ads1x15`
+and the I2C bus (`sudo raspi-config nonint do_i2c 0`).
 
 After this, `from gdx import gdx` resolves to `./gdx/gdx.py`, and
 `sensors/hardware_status.py` will report the driver library as available. The
@@ -81,8 +89,11 @@ Work through these in order:
    - Check the USB cable and that the sensor's LED is on (charged/powered).
    - `lsusb` should list the Vernier device.
    - Try a different USB port / cable; some cables are charge-only.
-   - On Linux you may need udev permissions: add your user to the `plugdev`
-     group, or run once with `sudo` to confirm it is a permissions issue.
+   - Check `/etc/udev/rules.d/99-vernier.rules` exists and you are in `plugdev`
+     (`id -nG`); `./setup_pi.sh --hardware` sets up both. Unplug and replug the
+     sensor after adding the rule.
+   - The adapter retries a failed open three times, and reopens a device that
+     stops answering mid-run, so a brief USB hiccup does not need a restart.
 
 4. **`Bluetooth`/`GoDirect` errors**
    This setup uses **USB** (`device.open(connection="usb")`). Bluetooth is not
@@ -118,6 +129,20 @@ MQ-7 air-quality and future water-quality channels.
 - **`sensors/vernier_adapter.py`** imports `from gdx import gdx` (the helper).
 - **This document** is the single source of truth for getting both pieces in
   place. README and the dashboard Hardware Readiness tab link here.
+
+## Start at boot with no screen
+
+On a Pi with no desktop (Raspberry Pi OS Lite, reached over SSH), run
+`./setup_pi.sh --hardware --service`. It installs the engine (`--mode auto`:
+the sensor if one opens, else live weather, else simulation), the dashboard
+(port 8501) and the street display (port 8502) as systemd user services, and
+enables linger so they start at boot with nobody logged in. All three listen on
+127.0.0.1 only; view them from a laptop with
+`ssh -L 8501:127.0.0.1:8501 -L 8502:127.0.0.1:8502 <user>@<pi>`. Check them
+with `systemctl --user status 'climate-mesh-*'`; if the sensor was plugged in
+after boot, `systemctl --user restart climate-mesh-engine`. Remove with
+`./setup_pi.sh --service --uninstall`. `--service` and `--kiosk` are
+alternatives.
 
 ## Street kiosk and on-device evidence
 

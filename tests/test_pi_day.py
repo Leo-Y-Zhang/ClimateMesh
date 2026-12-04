@@ -185,3 +185,15 @@ INSERT INTO risk_scores VALUES ('A');""")
     assert result["sources"] == {"simulation": 1}
     assert result["cycles_completed"] == 1
     assert result["output"] == "measured engine output\n"
+
+
+def test_second_run_on_the_same_day_keeps_the_first_report(tmp_path, monkeypatch):
+    # On the real Pi a passing re-run silently replaced the morning's failing
+    # report; evidence of a failure must survive a later success.
+    fake_platform(tmp_path, monkeypatch)
+    monkeypatch.setattr(pi_day, "run_command", fake_command)
+    output = tmp_path / "reports"
+    assert pi_day.main(["--quick", "--output-dir", str(output)]) == 0
+    assert pi_day.main(["--quick", "--output-dir", str(output)]) == 0
+    assert len(list(output.glob("*.json"))) == 2
+    assert len(list(output.glob("*.md"))) == 2
