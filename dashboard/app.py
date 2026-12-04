@@ -627,16 +627,19 @@ with tabs[5]:
                            ("Vernier weather library", "gdx_weather_available"),
                            ("ADC air quality library", "adc_air_quality_available")]
     ]), hide_index=True, use_container_width=True)
+    _pathway_state = ("reading a physical device now" if _hardware_reading_present
+                      else "implemented, awaiting a device")
     st.markdown(
-        "### Vernier adapter pathway (implemented, awaiting a device)\n"
-        "- `sensors/vernier_adapter.py` already implements the hardware path. When a "
+        f"### Vernier adapter pathway ({_pathway_state})\n"
+        "- `sensors/vernier_adapter.py` implements the hardware path. When a "
         "Vernier Go Direct Weather sensor is connected over USB, its node emits "
         "`source=\"hardware\"` readings while the rest of the mesh stays simulated.\n"
         "- Every adapter returns the **same canonical reading shape**, so no other "
         "module changes when sensors arrive.\n\n"
-        "### Exact next steps when sensors arrive\n"
-        "1. `pip install godirect`, then add the Vernier `gdx` helper module so "
-        "`from gdx import gdx` works (see `docs/hardware_driver_setup.md`).\n"
+        "### Setting up a sensor\n"
+        "1. On the Pi, run `./setup_pi.sh --hardware`: it installs `godirect`, "
+        "Vernier's `gdx` helper and the USB permission rule (see "
+        "`docs/hardware_driver_setup.md`).\n"
         "2. Connect the GDX-WTHR over USB and power it on.\n"
         "3. Run `python scripts/test_hardware_read.py` to confirm a real read, then "
         "`python run.py --mode hardware` (or `--mode auto`).\n"
