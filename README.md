@@ -456,7 +456,7 @@ readers accept plain or gzip JSON; the complete CSV is gzip too. Evidence is
 **8,054,696 bytes (8.055 MB)**, under 12 MB. All twelve final replay outputs are
 byte-identical across two runs with different `PYTHONHASHSEED`. Baseline snapshots
 and manifests are under `evidence/replay/as-found/`. The as-found code is commit
-`a7d08b5` in this repository's history; a self-contained source snapshot, verified
+`d856c4e` in this repository's history; a self-contained source snapshot, verified
 against all eight original outputs, also makes all twelve baseline replays
 reproducible without Git.
 
