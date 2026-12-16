@@ -91,6 +91,15 @@ class LeafConfig:
 _ADDRESS = re.compile(r"[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?")
 
 
+def address_problem(address) -> str | None:
+    """What is wrong with a leaf address, or None if it is usable."""
+    if not isinstance(address, str) or not _ADDRESS.fullmatch(address):
+        return "address must be an IP address or a name, with an optional :port"
+    if ":" in address and not 1 <= int(address.rsplit(":", 1)[1]) <= 65535:
+        return "address port must be 1 to 65535"
+    return None
+
+
 def _setting(section: dict, key: str, default: float, low: float, high: float) -> float:
     value = section.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
@@ -118,10 +127,8 @@ def load_config(path=None) -> tuple[LeafConfig | None, str]:
     if address is None or address == "":
         return None, "no leaf address set (leaf_node.address)"
     try:
-        if not isinstance(address, str) or not _ADDRESS.fullmatch(address):
-            raise ValueError("address must be an IP address or a name, with an optional :port")
-        if ":" in address and not 1 <= int(address.rsplit(":", 1)[1]) <= 65535:
-            raise ValueError("address port must be 1 to 65535")
+        if address_problem(address):
+            raise ValueError(address_problem(address))
         node_id = section.get("node_id")
         if not isinstance(node_id, str) or node_id not in NODES_BY_ID:
             raise ValueError(f"node_id {node_id!r} is not a node in config/nodes.py")
