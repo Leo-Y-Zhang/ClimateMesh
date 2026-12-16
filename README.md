@@ -469,6 +469,8 @@ There are no independently labelled precision/recall results for these weeks.
 This is retrospective evidence, not a forecast or field validation. Source URLs,
 retrieval times, licences and attributions remain in each fixture.
 
+**Rain-gap study ([docs/rain_gap.md](docs/rain_gap.md)):** a protocol fixed before the data were fetched compared 33 EA gauges with the ECMWF IFS 9 km grid over 2021-2025. When a gauge measured at least 20 mm in an hour, the grid cell showed under 5 mm in 12 of 14 gauge-hours; the disagreement also runs the other way.
+
 ## Screenshots
 
 Captured from this exact tree in **demo / judge mode** (flood scenario unless
