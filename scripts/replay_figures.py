@@ -50,7 +50,7 @@ def finish(fig, axes, title, path, *, gauges=False):
         ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=4, maxticks=7))
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
         ax.tick_params(labelsize=8)
-        ax.set_xlabel("Local time (Europe/London)" if ax is axes[-1]
+        ax.set_xlabel("Time (UTC, as the data are labelled)" if ax is axes[-1]
                       or not ax.get_shared_x_axes().joined(ax, axes[-1]) else "", fontsize=8)
     footer = "Weather data by Open-Meteo.com (CC BY 4.0)"
     if gauges:

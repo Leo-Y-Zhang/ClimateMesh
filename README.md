@@ -35,7 +35,7 @@ with no cloud subscription.
 **Measured results** *(from this repo's deterministic simulation/demo pipeline —
 not field measurements; no physical sensor has been validated yet)*:
 
-- **558/558 automated tests pass** on Python 3.11 (Linux, 16 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **807/807 automated tests pass** on Python 3.11 (Linux, 16 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -179,7 +179,7 @@ calibration and a ruler check: [docs/leaf_node.md](docs/leaf_node.md); the
 ## Quick start (any computer)
 
 **Prerequisites:** Python **3.11, 3.12 or 3.13** and `git`. The recorded-event
-replay was verified on Python 3.11.2; the current 558-test suite passes on Python 3.11.
+replay was verified on Python 3.11.2; the current 807-test suite passes on Python 3.11.
 CI runs 3.11 (what Raspberry Pi OS Bookworm
 ships) and 3.13 (what the Trixie-based release ships) on x86-64, plus 3.11 on
 a 64-bit Arm runner that installs prebuilt wheels only. Nothing else is needed
@@ -209,7 +209,7 @@ pytest
 step. One command runs everything a reviewer needs:
 
 ```bash
-python scripts/judge_validate.py   # smoke test + all 558 tests + 2 demo cycles + export
+python scripts/judge_validate.py   # smoke test + all 807 tests + 2 demo cycles + export
 python scripts/evaluate.py         # detection and false-alarm rates vs a thresholds-only baseline
 ```
 
@@ -750,8 +750,9 @@ Example alert (from the deterministic flood demo):
 > 3 nearby nodes. Risk score 100/100. Main contributors: critical water level
 > (4.8 m). Supporting factor: very high humidity (99%). Supporting factor:
 > falling pressure (996 hPa).*
-> **Suggested actions:** check and clear nearby drains; inspect low-lying paths;
-> review the evacuation route.
+> **Suggested actions:** check and clear nearby drains and gullies; look for
+> standing water on low paths and at the doors; check the way out is clear and
+> move valuables off the ground floor.
 
 ## How to export evidence
 
@@ -792,7 +793,7 @@ action playbooks**, **mesh correlation**, a **local digital twin**, and
 ```bash
 python scripts/judge_validate.py     # one command: smoke + pytest + demos + export
 python scripts/demo_tour.py          # one command: all 5 scenarios, deterministic
-pytest                               # the full unit-test suite (558 tests)
+pytest                               # the full unit-test suite (807 tests)
 python scripts/smoke_test.py
 python scripts/run_validation.py --mode demo --scenario flood
 python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION
