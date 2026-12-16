@@ -94,6 +94,18 @@ def test_health_problems_are_spelled_out():
     assert "since the leaf started" in rows["Rain gauge"]
 
 
+@pytest.mark.parametrize("damage", [
+    {"reading": {"depth_cm": 3.0}},                   # a reading missing most fields
+    {"flood_depth_cm": "deep"},
+    {"water_level_m": "high"},
+    {"last_reading_utc": 12345, "state": None},
+])
+def test_a_damaged_status_never_breaks_the_tab(damage):
+    panel = leaf_panel(status(**damage), NOW)
+    assert panel["tone"] in ("success", "info", "warning")
+    assert isinstance(panel["headline"], str) and panel["headline"]
+
+
 @pytest.mark.parametrize("raw", ["{not json", "[]", "null", "5"])
 def test_an_unreadable_status_file_is_no_status(tmp_path, raw):
     path = tmp_path / "leaf_status.json"

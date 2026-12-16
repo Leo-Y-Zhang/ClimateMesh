@@ -97,8 +97,20 @@ def _rows(status: dict, now: datetime) -> list[dict]:
 
 
 def leaf_panel(status: dict | None, now: datetime | None = None) -> dict:
-    """{"tone": "success" | "info" | "warning", "headline": str, "rows": [...]}"""
-    now = now or datetime.now(timezone.utc)
+    """{"tone": "success" | "info" | "warning", "headline": str, "rows": [...]}
+
+    The status file is read from disk, so a damaged one is reported, never
+    allowed to stop the tab (and the tabs after it) from rendering.
+    """
+    try:
+        return _panel(status, now or datetime.now(timezone.utc))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return {"tone": "warning", "rows": [], "headline": (
+            "The leaf status file (`data/leaf_status.json`) could not be read. The engine "
+            "rewrites it every time it polls the leaf.")}
+
+
+def _panel(status: dict | None, now: datetime) -> dict:
     if not status:
         return {"tone": "info", "rows": [], "headline": (
             "No leaf node has been polled. To add one, put its address in "

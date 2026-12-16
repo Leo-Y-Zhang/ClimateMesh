@@ -287,6 +287,8 @@ def parse_payload(body: bytes) -> dict:
                              parse_constant=_not_a_number)
     except ValueError:
         raise LeafError("answer is not valid JSON") from None
+    except RecursionError:
+        raise LeafError("answer is nested too deeply to be a reading") from None
     if not isinstance(payload, dict):
         raise LeafError("answer is not a JSON object")
     _exact_fields(payload, _FIELDS, "")

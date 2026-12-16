@@ -250,6 +250,7 @@ INVALID = [
                  "not valid JSON", id="nan"),
     pytest.param(b"[1, 2, 3]", "object", id="top-level-list"),
     pytest.param(b"\xff\xfe{}", "UTF-8", id="not-utf8"),
+    pytest.param(b"[" * 2000 + b"]" * 2000, "nested", id="nested-too-deep"),
 ]
 
 
