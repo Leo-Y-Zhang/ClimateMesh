@@ -93,18 +93,22 @@ def test_the_three_minute_demo(demo):
     assert risk["level"] == "SAFE" and not raised
 
 
-# The table in docs/leaf_node_demo.md, "What happens exactly".
-@pytest.mark.parametrize("depth, scenario, level, score", [
-    (0.0, "normal", "SAFE", 0),
-    (4.0, "normal", "MODERATE", 52),     # rising but unconfirmed: no alert yet
-    (6.0, "normal", "WARNING", 66),      # past the flood depth, alone: a sensor check
-    (7.0, "normal", "WARNING", 71),
-    (6.0, "flood", "CRITICAL", 100),     # three neighbours agree
-    (0.0, "flood", "SAFE", 0),           # dry leaf, flooded neighbours
+# The table in docs/leaf_node_demo.md, "What happens exactly". The water
+# score on its own sets the ceiling of round 3's bounded escalation (one band
+# above it); no row of the demo reaches that ceiling, so none is capped.
+@pytest.mark.parametrize("depth, scenario, level, score, water_alone", [
+    (0.0, "normal", "SAFE", 0, "SAFE"),
+    (4.0, "normal", "MODERATE", 52, "WARNING"),    # rising but unconfirmed: no alert yet
+    (6.0, "normal", "WARNING", 66, "CRITICAL"),    # past the flood depth, alone: a sensor check
+    (7.0, "normal", "WARNING", 71, "CRITICAL"),
+    (6.0, "flood", "CRITICAL", 100, "CRITICAL"),   # three neighbours agree
+    (0.0, "flood", "SAFE", 0, "SAFE"),             # dry leaf, flooded neighbours
 ])
-def test_the_demo_table(demo, depth, scenario, level, score):
+def test_the_demo_table(demo, depth, scenario, level, score, water_alone):
     water, cycle = demo
     water.depth = depth
     risk, _ = cycle(scenario)
     assert risk["level"] == level
     assert risk["score"] == pytest.approx(score, abs=3)
+    assert risk["hazard_level"] == water_alone
+    assert risk["escalation_capped"] is False

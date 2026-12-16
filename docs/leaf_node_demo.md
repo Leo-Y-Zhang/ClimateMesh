@@ -83,17 +83,24 @@ sensor without a real answer behind it."
 With the settings above (dry depth 0.5 cm, flood depth 5 cm), as computed by the
 engine; `tests/test_leaf_demo.py` checks every row with the same settings:
 
-| Water in the tub | Neighbours | Regent's Canal | Why |
-|---|---|---|---|
-| 0 cm | Normal | SAFE 0 | nothing raised |
-| 4 cm | Normal | MODERATE 52 | rising but unconfirmed: the "Check the sensor" text appears, no alert yet |
-| 6 cm | Normal | WARNING 66, sensor-check alert | no neighbour agrees: damped ×0.75 |
-| 7 cm | Normal | WARNING 71, sensor-check alert | as above |
-| 6 cm | Flood | CRITICAL 100, flood alert | 3 of 4 neighbours agree: ×1.2 |
-| 0 cm | Flood | SAFE 0 | the leaf is dry; the neighbours' flood does not change it |
+| Water in the tub | Neighbours | Water score on its own | Regent's Canal | Why |
+|---|---|---|---|---|
+| 0 cm | Normal | SAFE (0) | SAFE 0 | nothing raised |
+| 4 cm | Normal | WARNING (69) | MODERATE 52 | rising but unconfirmed: the "Check the sensor" text appears, no alert yet |
+| 6 cm | Normal | CRITICAL (88) | WARNING 66, sensor-check alert | no neighbour agrees: damped ×0.75 |
+| 7 cm | Normal | CRITICAL (95) | WARNING 71, sensor-check alert | as above |
+| 6 cm | Flood | CRITICAL (88) | CRITICAL 100, flood alert | 3 of 4 neighbours agree: ×1.2 |
+| 0 cm | Flood | SAFE (0) | SAFE 0 | the leaf is dry; the neighbours' flood does not change it |
 
 So pour clearly past the flood depth: just below it, the node stays MODERATE and
 no alert fires.
+
+The engine's bounded escalation (since round 3) lets supporting factors, the AI
+and the mesh lift a node at most one band above the band its driving hazard
+reaches on its own. It never comes into play in this demo: at 6 cm the water
+score alone is already CRITICAL, so the corroborated CRITICAL is within the
+rule, and the lone reading is damped, not raised. The test checks that no row
+is capped.
 
 ## If something goes wrong
 
