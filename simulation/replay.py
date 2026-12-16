@@ -18,7 +18,7 @@ from ai.anomaly_model import AnomalyDetector
 from backend import risk_engine
 from config.nodes import NODES, haversine_km
 from data import database
-from sensors.history_adapter import HistoryAdapter
+from sensors.history_adapter import HistoryAdapter, training_air
 from scripts.fetch_history import EVENTS
 from simulation.replay_io import alert_metrics, read_json, write_json
 
@@ -105,7 +105,7 @@ def replay(event_id, variant="grid"):
     if any(datetime.fromisoformat(t).replace(tzinfo=timezone.utc) >= cutoff
            for t in training["weather"]["hourly"]["time"]):
         raise ValueError("training includes event data")
-    detector = AnomalyDetector().train_archive(training["weather"], training["air"])
+    detector = AnomalyDetector().train_archive(training["weather"], training_air(fixture))
     per_hour = []
     clock = None
 

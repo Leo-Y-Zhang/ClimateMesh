@@ -1,45 +1,69 @@
 flood-2021-07-12-grid
-  as_found: 311 alert-hours, 50 node episodes, 4 London episodes; AI {'flagged': 452, 'total': 480, 'share': 0.9416666666666667}; quiet AI {'flagged': 92, 'total': 120, 'share': 0.7666666666666667}
-  round_1: 36 alert-hours, 12 node episodes, 5 London episodes; AI {'flagged': 66, 'total': 480, 'share': 0.1375}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
-  calibrated: 36 alert-hours, 12 node episodes, 5 London episodes; AI {'flagged': 66, 'total': 480, 'share': 0.1375}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
+  as_found: 311 alert-hours, 50 node episodes, 4 London episodes; by type {'flood': 306, 'sensor-check': 5}; SAFE-hazard alerts 264; AI 452/480; quiet AI 92
+  round_1: 36 alert-hours, 12 node episodes, 5 London episodes; by type {'flood': 4, 'sensor-check': 32}; SAFE-hazard alerts 0; AI 66/480; quiet AI 0
+  round_2: 36 alert-hours, 12 node episodes, 5 London episodes; by type {'flood': 4, 'sensor-check': 32}; SAFE-hazard alerts 0; AI 66/480; quiet AI 0
+  round_3: 22 alert-hours, 7 node episodes, 2 London episodes; by type {'flood': 5, 'sensor-check': 17}; SAFE-hazard alerts 0; AI 73/480; quiet AI 2
 flood-2021-07-12-gauges
-  as_found: 310 alert-hours, 48 node episodes, 4 London episodes; AI {'flagged': 440, 'total': 480, 'share': 0.9166666666666666}; quiet AI {'flagged': 88, 'total': 120, 'share': 0.7333333333333333}
-  round_1: 44 alert-hours, 13 node episodes, 3 London episodes; AI {'flagged': 74, 'total': 480, 'share': 0.15416666666666667}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
-  calibrated: 44 alert-hours, 13 node episodes, 3 London episodes; AI {'flagged': 74, 'total': 480, 'share': 0.15416666666666667}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
+  as_found: 310 alert-hours, 48 node episodes, 4 London episodes; by type {'flood': 306, 'sensor-check': 4}; SAFE-hazard alerts 255; AI 440/480; quiet AI 88
+  round_1: 44 alert-hours, 13 node episodes, 3 London episodes; by type {'flood': 20, 'sensor-check': 24}; SAFE-hazard alerts 0; AI 74/480; quiet AI 0
+  round_2: 44 alert-hours, 13 node episodes, 3 London episodes; by type {'flood': 20, 'sensor-check': 24}; SAFE-hazard alerts 0; AI 74/480; quiet AI 0
+  round_3: 33 alert-hours, 6 node episodes, 2 London episodes; by type {'flood': 20, 'sensor-check': 13}; SAFE-hazard alerts 0; AI 79/480; quiet AI 2
 heat-2022-07-19-grid
-  as_found: 546 alert-hours, 115 node episodes, 8 London episodes; AI {'flagged': 797, 'total': 960, 'share': 0.8302083333333333}; quiet AI {'flagged': 72, 'total': 120, 'share': 0.6}
-  round_1: 491 alert-hours, 103 node episodes, 8 London episodes; AI {'flagged': 583, 'total': 960, 'share': 0.6072916666666667}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
-  calibrated: 491 alert-hours, 103 node episodes, 8 London episodes; AI {'flagged': 583, 'total': 960, 'share': 0.6072916666666667}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
+  as_found: 546 alert-hours, 115 node episodes, 8 London episodes; by type {'heatwave': 399, 'sensor-check': 5, 'smog': 142}; SAFE-hazard alerts 0; AI 797/960; quiet AI 72
+  round_1: 491 alert-hours, 103 node episodes, 8 London episodes; by type {'heatwave': 396, 'sensor-check': 4, 'smog': 91}; SAFE-hazard alerts 0; AI 583/960; quiet AI 0
+  round_2: 491 alert-hours, 103 node episodes, 8 London episodes; by type {'heatwave': 396, 'sensor-check': 4, 'smog': 91}; SAFE-hazard alerts 0; AI 583/960; quiet AI 0
+  round_3: 452 alert-hours, 78 node episodes, 4 London episodes; by type {'heatwave': 391, 'smog': 61}; SAFE-hazard alerts 0; AI 503/960; quiet AI 0
 storm-2022-02-18-grid
-  as_found: 244 alert-hours, 31 node episodes, 2 London episodes; AI {'flagged': 436, 'total': 480, 'share': 0.9083333333333333}; quiet AI {'flagged': 76, 'total': 120, 'share': 0.6333333333333333}
-  round_1: 220 alert-hours, 21 node episodes, 1 London episodes; AI {'flagged': 273, 'total': 480, 'share': 0.56875}; quiet AI {'flagged': 2, 'total': 120, 'share': 0.016666666666666666}
-  calibrated: 129 alert-hours, 21 node episodes, 2 London episodes; AI {'flagged': 273, 'total': 480, 'share': 0.56875}; quiet AI {'flagged': 2, 'total': 120, 'share': 0.016666666666666666}
+  as_found: 244 alert-hours, 31 node episodes, 2 London episodes; by type {'flood': 12, 'storm': 232}; SAFE-hazard alerts 12; AI 436/480; quiet AI 76
+  round_1: 220 alert-hours, 21 node episodes, 1 London episodes; by type {'storm': 220}; SAFE-hazard alerts 0; AI 273/480; quiet AI 2
+  round_2: 129 alert-hours, 21 node episodes, 2 London episodes; by type {'storm': 129}; SAFE-hazard alerts 21; AI 273/480; quiet AI 2
+  round_3: 101 alert-hours, 20 node episodes, 1 London episodes; by type {'storm': 101}; SAFE-hazard alerts 0; AI 264/480; quiet AI 0
 holdout-2023-03-06-grid
-  as_found: 2489 alert-hours, 422 node episodes, 29 London episodes; AI {'flagged': 3128, 'total': 3360, 'share': 0.930952380952381}; quiet AI {'flagged': 83, 'total': 120, 'share': 0.6916666666666667}
-  round_1: 1968 alert-hours, 282 node episodes, 19 London episodes; AI {'flagged': 1556, 'total': 3360, 'share': 0.4630952380952381}; quiet AI {'flagged': 36, 'total': 120, 'share': 0.3}
-  calibrated: 1715 alert-hours, 331 node episodes, 21 London episodes; AI {'flagged': 1556, 'total': 3360, 'share': 0.4630952380952381}; quiet AI {'flagged': 36, 'total': 120, 'share': 0.3}
+  as_found: 2489 alert-hours, 422 node episodes, 29 London episodes; by type {'cold': 320, 'flood': 1437, 'sensor-check': 20, 'smog': 226, 'storm': 486}; SAFE-hazard alerts 1407; AI 3128/3360; quiet AI 83
+  round_1: 1968 alert-hours, 282 node episodes, 19 London episodes; by type {'cold': 513, 'sensor-check': 13, 'smog': 274, 'storm': 1168}; SAFE-hazard alerts 67; AI 1556/3360; quiet AI 36
+  round_2: 1715 alert-hours, 331 node episodes, 21 London episodes; by type {'cold': 1018, 'risk': 3, 'sensor-check': 47, 'smog': 647}; SAFE-hazard alerts 193; AI 1556/3360; quiet AI 36
+  round_3: 996 alert-hours, 100 node episodes, 7 London episodes; by type {'cold': 957, 'sensor-check': 39}; SAFE-hazard alerts 0; AI 1249/3360; quiet AI 9
 holdout-2023-06-05-grid
-  as_found: 678 alert-hours, 142 node episodes, 8 London episodes; AI {'flagged': 2370, 'total': 3360, 'share': 0.7053571428571429}; quiet AI {'flagged': 72, 'total': 120, 'share': 0.6}
-  round_1: 524 alert-hours, 81 node episodes, 5 London episodes; AI {'flagged': 999, 'total': 3360, 'share': 0.29732142857142857}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
-  calibrated: 524 alert-hours, 81 node episodes, 5 London episodes; AI {'flagged': 999, 'total': 3360, 'share': 0.29732142857142857}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
+  as_found: 678 alert-hours, 142 node episodes, 8 London episodes; by type {'flood': 173, 'smog': 505}; SAFE-hazard alerts 173; AI 2370/3360; quiet AI 72
+  round_1: 524 alert-hours, 81 node episodes, 5 London episodes; by type {'smog': 524}; SAFE-hazard alerts 0; AI 999/3360; quiet AI 0
+  round_2: 524 alert-hours, 81 node episodes, 5 London episodes; by type {'smog': 524}; SAFE-hazard alerts 0; AI 999/3360; quiet AI 0
+  round_3: 210 alert-hours, 60 node episodes, 4 London episodes; by type {'heatwave': 13, 'smog': 197}; SAFE-hazard alerts 0; AI 766/3360; quiet AI 0
 holdout-2023-09-04-grid
-  as_found: 2242 alert-hours, 417 node episodes, 19 London episodes; AI {'flagged': 2638, 'total': 3360, 'share': 0.7851190476190476}; quiet AI {'flagged': 85, 'total': 120, 'share': 0.7083333333333334}
-  round_1: 1428 alert-hours, 294 node episodes, 10 London episodes; AI {'flagged': 1445, 'total': 3360, 'share': 0.43005952380952384}; quiet AI {'flagged': 24, 'total': 120, 'share': 0.2}
-  calibrated: 1428 alert-hours, 294 node episodes, 10 London episodes; AI {'flagged': 1445, 'total': 3360, 'share': 0.43005952380952384}; quiet AI {'flagged': 24, 'total': 120, 'share': 0.2}
+  as_found: 2242 alert-hours, 417 node episodes, 19 London episodes; by type {'flood': 793, 'heatwave': 60, 'sensor-check': 1, 'smog': 1388}; SAFE-hazard alerts 793; AI 2638/3360; quiet AI 85
+  round_1: 1428 alert-hours, 294 node episodes, 10 London episodes; by type {'heatwave': 58, 'smog': 1370}; SAFE-hazard alerts 0; AI 1445/3360; quiet AI 24
+  round_2: 1428 alert-hours, 294 node episodes, 10 London episodes; by type {'heatwave': 58, 'smog': 1370}; SAFE-hazard alerts 0; AI 1445/3360; quiet AI 24
+  round_3: 255 alert-hours, 103 node episodes, 7 London episodes; by type {'heatwave': 204, 'smog': 51}; SAFE-hazard alerts 0; AI 947/3360; quiet AI 5
 holdout-2023-12-04-grid
-  as_found: 2282 alert-hours, 324 node episodes, 18 London episodes; AI {'flagged': 2689, 'total': 3360, 'share': 0.8002976190476191}; quiet AI {'flagged': 112, 'total': 120, 'share': 0.9333333333333333}
-  round_1: 761 alert-hours, 159 node episodes, 14 London episodes; AI {'flagged': 287, 'total': 3360, 'share': 0.08541666666666667}; quiet AI {'flagged': 12, 'total': 120, 'share': 0.1}
-  calibrated: 518 alert-hours, 110 node episodes, 10 London episodes; AI {'flagged': 287, 'total': 3360, 'share': 0.08541666666666667}; quiet AI {'flagged': 12, 'total': 120, 'share': 0.1}
+  as_found: 2282 alert-hours, 324 node episodes, 18 London episodes; by type {'flood': 1898, 'sensor-check': 1, 'smog': 104, 'storm': 279}; SAFE-hazard alerts 1831; AI 2689/3360; quiet AI 112
+  round_1: 761 alert-hours, 159 node episodes, 14 London episodes; by type {'cold': 77, 'sensor-check': 3, 'smog': 345, 'storm': 336}; SAFE-hazard alerts 4; AI 287/3360; quiet AI 12
+  round_2: 518 alert-hours, 110 node episodes, 10 London episodes; by type {'cold': 77, 'sensor-check': 3, 'smog': 438}; SAFE-hazard alerts 4; AI 287/3360; quiet AI 12
+  round_3: 140 alert-hours, 39 node episodes, 2 London episodes; by type {'cold': 140}; SAFE-hazard alerts 0; AI 200/3360; quiet AI 7
 holdout-2024-03-04-grid
-  as_found: 2123 alert-hours, 366 node episodes, 21 London episodes; AI {'flagged': 2379, 'total': 3360, 'share': 0.7080357142857143}; quiet AI {'flagged': 74, 'total': 120, 'share': 0.6166666666666667}
-  calibrated: 1070 alert-hours, 211 node episodes, 15 London episodes; AI {'flagged': 96, 'total': 3360, 'share': 0.02857142857142857}; quiet AI {'flagged': 1, 'total': 120, 'share': 0.008333333333333333}
+  as_found: 2123 alert-hours, 366 node episodes, 21 London episodes; by type {'flood': 1424, 'sensor-check': 1, 'smog': 336, 'storm': 362}; SAFE-hazard alerts 1400; AI 2379/3360; quiet AI 74
+  round_2: 1070 alert-hours, 211 node episodes, 15 London episodes; by type {'cold': 137, 'smog': 933}; SAFE-hazard alerts 3; AI 96/3360; quiet AI 1
+  round_3: 142 alert-hours, 24 node episodes, 1 London episodes; by type {'cold': 142}; SAFE-hazard alerts 0; AI 131/3360; quiet AI 0
 holdout-2024-06-03-grid
-  as_found: 371 alert-hours, 107 node episodes, 10 London episodes; AI {'flagged': 2239, 'total': 3360, 'share': 0.6663690476190476}; quiet AI {'flagged': 72, 'total': 120, 'share': 0.6}
-  calibrated: 41 alert-hours, 15 node episodes, 1 London episodes; AI {'flagged': 7, 'total': 3360, 'share': 0.0020833333333333333}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
+  as_found: 371 alert-hours, 107 node episodes, 10 London episodes; by type {'flood': 310, 'smog': 61}; SAFE-hazard alerts 310; AI 2239/3360; quiet AI 72
+  round_2: 41 alert-hours, 15 node episodes, 1 London episodes; by type {'smog': 41}; SAFE-hazard alerts 0; AI 7/3360; quiet AI 0
+  round_3: 0 alert-hours, 0 node episodes, 0 London episodes; by type {}; SAFE-hazard alerts 0; AI 12/3360; quiet AI 0
 holdout-2024-09-02-grid
-  as_found: 1604 alert-hours, 272 node episodes, 16 London episodes; AI {'flagged': 2956, 'total': 3360, 'share': 0.8797619047619047}; quiet AI {'flagged': 72, 'total': 120, 'share': 0.6}
-  calibrated: 501 alert-hours, 110 node episodes, 9 London episodes; AI {'flagged': 727, 'total': 3360, 'share': 0.21636904761904763}; quiet AI {'flagged': 5, 'total': 120, 'share': 0.041666666666666664}
+  as_found: 1604 alert-hours, 272 node episodes, 16 London episodes; by type {'flood': 1465, 'smog': 139}; SAFE-hazard alerts 1406; AI 2956/3360; quiet AI 72
+  round_2: 501 alert-hours, 110 node episodes, 9 London episodes; by type {'smog': 501}; SAFE-hazard alerts 7; AI 727/3360; quiet AI 5
+  round_3: 0 alert-hours, 0 node episodes, 0 London episodes; by type {}; SAFE-hazard alerts 0; AI 398/3360; quiet AI 0
 holdout-2024-12-02-grid
-  as_found: 1461 alert-hours, 199 node episodes, 10 London episodes; AI {'flagged': 2501, 'total': 3360, 'share': 0.7443452380952381}; quiet AI {'flagged': 72, 'total': 120, 'share': 0.6}
-  calibrated: 380 alert-hours, 48 node episodes, 4 London episodes; AI {'flagged': 394, 'total': 3360, 'share': 0.11726190476190476}; quiet AI {'flagged': 0, 'total': 120, 'share': 0.0}
-Listed 24108 held-out alerts with readings and episode IDs
+  as_found: 1461 alert-hours, 199 node episodes, 10 London episodes; by type {'flood': 754, 'sensor-check': 3, 'smog': 395, 'storm': 309}; SAFE-hazard alerts 744; AI 2501/3360; quiet AI 72
+  round_2: 380 alert-hours, 48 node episodes, 4 London episodes; by type {'smog': 380}; SAFE-hazard alerts 0; AI 394/3360; quiet AI 0
+  round_3: 5 alert-hours, 5 node episodes, 1 London episodes; by type {'cold': 5}; SAFE-hazard alerts 0; AI 440/3360; quiet AI 0
+holdout-2025-03-03-grid
+  round_2: 1178 alert-hours, 213 node episodes, 13 London episodes; by type {'cold': 97, 'sensor-check': 2, 'smog': 1079}; SAFE-hazard alerts 0; AI 830/3360; quiet AI 35
+  round_3: 400 alert-hours, 65 node episodes, 6 London episodes; by type {'cold': 372, 'smog': 28}; SAFE-hazard alerts 0; AI 1100/3360; quiet AI 78
+holdout-2025-06-02-grid
+  round_2: 19 alert-hours, 3 node episodes, 1 London episodes; by type {'sensor-check': 19}; SAFE-hazard alerts 0; AI 664/3360; quiet AI 0
+  round_3: 18 alert-hours, 3 node episodes, 1 London episodes; by type {'sensor-check': 18}; SAFE-hazard alerts 0; AI 618/3360; quiet AI 0
+holdout-2025-09-01-grid
+  round_2: 89 alert-hours, 20 node episodes, 7 London episodes; by type {'flood': 68, 'sensor-check': 6, 'smog': 15}; SAFE-hazard alerts 4; AI 401/3360; quiet AI 0
+  round_3: 70 alert-hours, 12 node episodes, 3 London episodes; by type {'flood': 61, 'sensor-check': 9}; SAFE-hazard alerts 0; AI 465/3360; quiet AI 0
+holdout-2025-12-01-grid
+  round_2: 553 alert-hours, 123 node episodes, 9 London episodes; by type {'cold': 106, 'sensor-check': 2, 'smog': 445}; SAFE-hazard alerts 1; AI 248/3360; quiet AI 0
+  round_3: 107 alert-hours, 28 node episodes, 3 London episodes; by type {'cold': 106, 'sensor-check': 1}; SAFE-hazard alerts 0; AI 541/3360; quiet AI 0
+Listed 28290 held-out alerts with readings and episode IDs

@@ -18,7 +18,7 @@ from sensors.vernier_adapter import VernierAdapter
 
 # A complete physical-channel dict (the shape _read_physical_channels returns).
 _FAKE_PHYSICAL = {
-    "temperature": 21.0, "humidity": 55.0, "air_quality": 50.0,
+    "temperature": 21.0, "humidity": 55.0, "air_quality": 2.0,
     "water_level": 0.3, "wind_speed": 3.0, "wind_chill": 21.0,
     "heat_index": 21.0, "barometric_pressure": 1011.0,
 }

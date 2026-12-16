@@ -17,7 +17,7 @@ from ai.anomaly_model import AnomalyDetector
 from sensors.api_adapter import ApiUnavailable
 
 _FIXED_READING = {
-    "temperature": 41.0, "humidity": 18.0, "air_quality": 320.0,
+    "temperature": 41.0, "humidity": 18.0, "air_quality": 10.0,
     "water_level": 3.2, "wind_speed": 28.0, "barometric_pressure": 975.0,
 }
 
@@ -80,8 +80,33 @@ def _canned_payload(n_hours: int = 120):
         "wind_speed_10m": [4.5 for _ in range(n_hours)],
         "precipitation": [0.1 for _ in range(n_hours)],
     }}
-    air = {"hourly": {"european_aqi": [25.0 for _ in range(n_hours)]}}
+    # Pollutants start 24 hours early so the 24-hour particle means are complete.
+    air_times = [(datetime(2023, 6, 1) + timedelta(hours=i - 24)).isoformat()
+                 for i in range(n_hours + 24)]
+    air = {"hourly": {"time": air_times, "pm2_5": [8.0] * (n_hours + 24),
+                      "pm10": [14.0] * (n_hours + 24), "nitrogen_dioxide": [30.0] * (n_hours + 24),
+                      "ozone": [50.0] * (n_hours + 24), "sulphur_dioxide": [2.0] * (n_hours + 24)}}
     return weather, air
+
+
+def test_archive_air_quality_is_the_uk_index_matched_by_time():
+    weather, air = _canned_payload(120)
+    rows = am._rows_from_archive(weather, air)
+    # Ozone 50 ug/m3 is index 2 and everything else index 1: DAQI 2 every hour.
+    assert set(rows[:, am.FEATURES.index("air_quality")]) == {2.0}
+    # PM2.5 at 40 for the 24 hours ending on the first weather hour: Moderate (4).
+    air["hourly"]["pm2_5"][1:25] = [40.0] * 24
+    assert am._rows_from_archive(weather, air)[0, am.FEATURES.index("air_quality")] == 4.0
+    shifted = {"hourly": {**air["hourly"], "time": [t + ":59" for t in air["hourly"]["time"]]}}
+    import pytest
+    with pytest.raises(ValueError, match="do not overlap"):
+        am._rows_from_archive(weather, shifted)
+
+
+def test_synthetic_air_quality_is_a_whole_low_index():
+    aq = am.generate_training_data()[:, am.FEATURES.index("air_quality")]
+    assert set(np.unique(aq)) <= set(range(1, 11))
+    assert np.mean(aq <= 3) > 0.9      # ordinary air is Low
 
 
 def test_historical_uses_archive_when_available(monkeypatch, tmp_path):

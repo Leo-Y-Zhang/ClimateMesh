@@ -13,6 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 
 from dashboard.accessibility import PALETTES
@@ -295,12 +296,14 @@ def flood_map(out):
 
 def calibration_figure(out):
     report = load(out / "calibration-summary.json")
-    fig, axes = plt.subplots(3, 1, figsize=(8.27, 10.8))
     groups = [([k for k in report if not k.startswith('holdout')], "Recorded events (full windows)"),
-              ([k for k in report if '2023' in k], "2023 development weeks — all three stages"),
-              ([k for k in report if '2024' in k], "2024 untouched test weeks — reported as measured")]
+              ([k for k in report if '2023' in k], "2023 weeks (development)"),
+              ([k for k in report if '2024' in k], "2024 weeks (round-2 test year; development for round 3)"),
+              ([k for k in report if '2025' in k], "2025 weeks — round-3 test year, locked before fetching")]
+    groups = [(keys, title) for keys, title in groups if keys]
+    fig, axes = plt.subplots(len(groups), 1, figsize=(8.27, 3.6 * len(groups)))
     stages = [('as_found', BLUE, 'As found'), ('round_1', '#999999', 'Round 1'),
-              ('calibrated', ORANGE, 'Round 2')]
+              ('round_2', '#56B4E9', 'Round 2'), ('round_3', ORANGE, 'Round 3')]
     for ax, (keys, title) in zip(axes, groups):
         x = np.arange(len(keys))
         selected = [stage for stage in stages if all(stage[0] in report[k] for k in keys)]
@@ -310,23 +313,25 @@ def calibration_figure(out):
             bars = ax.bar(x + (i - (len(selected) - 1) / 2) * width, values,
                           width * 0.95, color=colour, label=label)
             labels = [f"{v}\n({report[k][version]['alert_hours']} h)" for k, v in zip(keys, values)]
-            ax.bar_label(bars, labels=labels, fontsize=7, padding=3)
+            ax.bar_label(bars, labels=labels, fontsize=7 if len(selected) < 4 else 5.8, padding=3)
         labels = [k.replace('-grid', '').replace('-gauges', '\ngauges').replace('holdout-', '')
                   for k in keys]
         ax.set_xticks(x, labels, fontsize=8)
         ax.set_title(title, fontsize=11)
         ax.set_ylabel('London-wide episodes')
+        ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
         ax.spines[['top', 'right']].set_visible(False)
         ax.margins(y=0.3)
         ax.grid(axis='y', alpha=0.15)
         ax.set_axisbelow(True)
-    axes[0].legend(fontsize=8, ncols=3)
+    axes[0].legend(fontsize=8, ncols=4)
     fig.suptitle('Delivered alert episodes across calibration stages', fontsize=13)
-    fig.text(0.5, 0.015, 'Weather data by Open-Meteo.com (CC BY 4.0) · EA rainfall (OGL v3)\n'
+    fig.text(0.5, 0.012, 'Weather data by Open-Meteo.com (CC BY 4.0) · Air quality: Copernicus Atmosphere '
+             'Monitoring Service via Open-Meteo · EA rainfall (OGL v3)\n'
              'Per hazard: consecutive sampled hours with any node alerting; parentheses: node alert-hours.\n'
              'Sensor-check is a separate delivered type. Episodes are not adjudicated weather incidents.',
              ha='center', fontsize=7)
-    fig.tight_layout(rect=(0, 0.07, 1, 0.96))
+    fig.tight_layout(rect=(0, 0.055, 1, 0.965))
     path = out / 'figures' / 'calibration-before-after.png'
     fig.savefig(path, dpi=200)
     plt.close(fig)

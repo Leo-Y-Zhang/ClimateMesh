@@ -9,6 +9,10 @@ confirmed across adjacent nodes escalates the risk — that is the core mesh
 idea. Every result carries its top contributing factors and a plain-English
 explanation, and alerts are rate-limited so the log doesn't fill with
 duplicates.
+
+Air quality is the UK Daily Air Quality Index (sensors/daqi.py), and the
+escalation is bounded: supporting terms, the AI and the mesh together can lift
+a node at most one band above the band its driving hazard reaches alone.
 """
 
 from __future__ import annotations
@@ -23,9 +27,13 @@ from data.database import (
     get_latest_readings_per_node, get_recent_alert, get_risk_scores,
     insert_alert, insert_risk_score,
 )
+from sensors import daqi
 
 # Risk bands (per spec): 0-30 SAFE, 30-60 MODERATE, 60-80 WARNING, 80-100 CRITICAL.
 SAFE, MODERATE, WARNING, CRITICAL = "SAFE", "MODERATE", "WARNING", "CRITICAL"
+BANDS = (SAFE, MODERATE, WARNING, CRITICAL)
+# Highest stored score (one decimal) inside each band.
+_BAND_TOP = {SAFE: 29.9, MODERATE: 59.9, WARNING: 79.9, CRITICAL: 100.0}
 
 # Don't re-fire the same alert type for the same node within this window unless
 # its severity rises. Fifteen minutes, not seconds: the engine scores every
@@ -110,15 +118,21 @@ def _humidity_sub(h: float) -> float:
     return 60.0
 
 
+# Smog severity from the UK Daily Air Quality Index (1-10). Defra's bands line
+# up with ours: Low (1-3) is no smog at all and adds no supporting term;
+# Moderate (4-6) sits in MODERATE, High (7-9) in WARNING and Very High (10) in
+# CRITICAL. Within a band each index step moves an equal share through it, and
+# the band's first index sits exactly on our threshold, so the official band
+# and the Climate Mesh band of the smog sub-score always agree.
+_DAQI_SUB = {1: 0.0, 2: 0.0, 3: 0.0,
+             4: 30.0, 5: 40.0, 6: 50.0,
+             7: 60.0, 8: 60.0 + 20.0 / 3, 9: 60.0 + 40.0 / 3,
+             10: 80.0}
+
+
 def _aqi_sub(a: float) -> float:
     if not _finite(a): return 0.0
-    if a >= 500: return 100.0
-    if a >= 300: return _lin(a, 300, 90, 500, 100)
-    if a >= 200: return _lin(a, 200, 70, 300, 90)
-    if a >= 150: return _lin(a, 150, 50, 200, 70)
-    if a >= 100: return _lin(a, 100, 30, 150, 50)
-    if a >= 50:  return _lin(a, 50, 0, 100, 30)
-    return 0.0
+    return _DAQI_SUB[daqi.clamp_index(a)]
 
 
 def _water_sub(w: float) -> float:
@@ -217,6 +231,8 @@ def calculate_base(reading: dict, detector: AnomalyDetector, ai: dict | None = N
         "node_id": reading["node_id"],
         **{k: round(v, 1) for k, v in subs.items()},
         "base_score": round(base_score, 1),
+        # The driving hazard sub-score on its own: what bounds the escalation.
+        "hazard_score": round(worst, 1),
         "anomaly_score": ai["score"],
         "is_anomaly": ai["is_anomaly"],
         "ai_multiplier": round(ai_multiplier, 2),
@@ -225,14 +241,28 @@ def calculate_base(reading: dict, detector: AnomalyDetector, ai: dict | None = N
     }
 
 
+def escalation_ceiling(hazard_score: float) -> str:
+    """Highest band a node may reach: one above its driving hazard's own band.
+
+    Supporting terms, the AI multiplier and the mesh multiplier together may
+    lift a node by at most one band, so a SAFE hazard can never alert, a
+    MODERATE one reaches at most WARNING, and only a hazard already at WARNING
+    on its own can become CRITICAL.
+    """
+    own = BANDS.index(risk_level(hazard_score))
+    return BANDS[min(own + 1, len(BANDS) - 1)]
+
+
 def _contributor_phrase(label: str, reading: dict) -> str:
     """Render a top contributor as graded, value-embedded language, e.g.
-    ``dangerous air quality (AQI 320)`` or ``critical water level (4.2 m)``.
+    ``High air pollution (air quality index 8 of 10)`` or
+    ``critical water level (4.2 m)``.
 
     The severity word tracks how bad the reading actually is, and the real
     measured value is embedded — so the alert message and dashboard "Why?"
     read as plain English a non-expert can act on, rather than a bare channel
-    name. Unknown labels fall back to themselves.
+    name. Air quality uses Defra's own band words. Unknown labels fall back
+    to themselves.
     """
     if label == "water level":
         w = float(reading.get("water_level", 0.0))
@@ -241,11 +271,8 @@ def _contributor_phrase(label: str, reading: dict) -> str:
                 "high water level" if w >= 3 else "raised water level")
         return f"{word} ({w:.1f} m)"
     if label == "air quality":
-        a = float(reading.get("air_quality", 0.0))
-        word = ("hazardous air quality" if a >= 300 else
-                "dangerous air quality" if a >= 200 else
-                "unhealthy air quality" if a >= 150 else "poor air quality")
-        return f"{word} (AQI {a:.0f})"
+        index = daqi.clamp_index(reading.get("air_quality", daqi.PLACEHOLDER_INDEX))
+        return f"{daqi.band(index)} air pollution (air quality index {index} of 10)"
     if label == "temperature":
         t = float(reading.get("temperature", 0.0))
         word = ("extreme heat" if t >= 40 else
@@ -276,7 +303,7 @@ def _contributor_phrase(label: str, reading: dict) -> str:
 
 def _explanation(reading: dict, base: dict, score: float,
                  corroboration: str, correlated_count: int,
-                 mesh_degree: int = 0) -> str:
+                 mesh_degree: int = 0, capped_at: str | None = None) -> str:
     name = NODES_BY_ID.get(reading["node_id"], {}).get("node_name", reading["node_id"])
     hazard = base["dominant_hazard"]
     factors = (", ".join(_contributor_phrase(f, reading) for f in base["top_factors"])
@@ -285,6 +312,10 @@ def _explanation(reading: dict, base: dict, score: float,
                if base["humidity_sub"] > 0 else "")
     if base["pressure_sub"] > 0:
         support += f" Supporting factor: {_contributor_phrase('pressure drop', reading)}."
+    if capped_at:
+        support += (f" Capped at {capped_at}: supporting factors, the AI and the mesh may "
+                    f"raise a hazard at most one band above its own level "
+                    f"({risk_level(base['hazard_score'])}).")
     level = risk_level(score)
     if level == SAFE:
         return f"{name}: conditions normal. Risk score {math.floor(score)}/100.{support}"
@@ -303,6 +334,11 @@ def _explanation(reading: dict, base: dict, score: float,
                 f"{factors}, but none of its {mesh_degree} neighbours within "
                 f"6 km sees the same thing. Treat as a possible sensor fault "
                 f"and verify before acting. Risk score {math.floor(score)}/100.{support}")
+    if hazard == "smog":
+        # Explain the air-pollution band in the government's own health advice.
+        band = daqi.band(reading.get("air_quality", daqi.PLACEHOLDER_INDEX))
+        support += (f" UK health advice for {band.lower()} air pollution: "
+                    f"{daqi.HEALTH_ADVICE[band]['general']}")
     mesh_clause = {
         CORROBORATED: f" Same trend seen across {correlated_count} nearby nodes.",
         PARTIAL: f" {correlated_count} of {mesh_degree} nearby nodes see the same trend.",
@@ -357,9 +393,17 @@ def compute_all(readings: list[dict], detector: AnomalyDetector) -> list[dict]:
         # Round once, up front, so the stored score, the band and the text a
         # judge reads all agree (79.96 must not be WARNING with "80/100").
         score = round(min(100.0, base["base_score"] * base["ai_multiplier"] * mesh_multiplier), 1)
+        # Bounded escalation: never more than one band above the driving
+        # hazard's own band. The cap only ever lowers a score, to the top of
+        # the highest permitted band, and the explanation says it did.
+        ceiling = escalation_ceiling(base["hazard_score"])
+        capped = score > _BAND_TOP[ceiling]
+        if capped:
+            score = _BAND_TOP[ceiling]
         level = risk_level(score)
         explanation = _explanation(reading, base, score, corroboration,
-                                   elevated_neighbours, len(neighbours))
+                                   elevated_neighbours, len(neighbours),
+                                   capped_at=ceiling if capped else None)
 
         results.append({
             "node_id": node_id,
@@ -381,6 +425,9 @@ def compute_all(readings: list[dict], detector: AnomalyDetector) -> list[dict]:
             "mesh_degree": len(neighbours),
             "top_factors": base["top_factors"],
             "dominant_hazard": base["dominant_hazard"],
+            "hazard_score": base["hazard_score"],
+            "hazard_level": risk_level(base["hazard_score"]),
+            "escalation_capped": capped,
             "explanation": explanation,
         })
     return results

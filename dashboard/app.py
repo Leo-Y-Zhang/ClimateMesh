@@ -41,6 +41,7 @@ from data.database import (
     get_alerts, get_latest_readings_per_node, get_latest_run_meta,
     get_node_history, get_risk_scores, init_db,
 )
+from sensors import daqi
 from sensors.hardware_status import detect
 from simulation.scenarios import SCENARIO_INFO, SCENARIOS
 
@@ -380,8 +381,10 @@ with tabs[1]:
         m2.metric(f"Highest-risk node · {highest['score']:.0f}/100",
                   _node_name(highest["node_id"]))
         m3.metric("Active alerts", active_alerts)
-        m4.metric("Avg temp / AQI", f"{readings_df['temperature'].mean():.1f}°C / "
-                                    f"{readings_df['air_quality'].mean():.0f}")
+        _worst_air = daqi.clamp_index(readings_df["air_quality"].max())
+        m4.metric("Avg temp / highest air quality index",
+                  f"{readings_df['temperature'].mean():.1f}°C / "
+                  f"{_worst_air} of 10 ({daqi.band(_worst_air)})")
         st.markdown("**Network data provenance:** "
                     + sources_legend_html(sorted(readings_df["source"].unique()))
                     + "&nbsp;&nbsp;"
@@ -418,7 +421,7 @@ with tabs[1]:
             bar.update_layout(height=470, margin=dict(t=44, b=10))
             st.plotly_chart(bar, use_container_width=True, theme=None)
         with cc2:
-            st.subheader("Weather / AQI summary")
+            st.subheader("Weather / air quality summary")
             st.metric("Humidity", f"{readings_df['humidity'].mean():.0f}%")
             st.metric("Wind", f"{readings_df['wind_speed'].mean():.1f} m/s")
             st.metric("Pressure", f"{readings_df['barometric_pressure'].mean():.0f} hPa")
@@ -474,13 +477,20 @@ with tabs[2]:
         c = st.columns(4)
         c[0].metric("Temperature", f"{row['temperature']:.1f}°C")
         c[1].metric("Humidity", f"{row['humidity']:.0f}%")
-        c[2].metric("Air quality", f"{row['air_quality']:.0f} AQI")
+        _air = daqi.clamp_index(row["air_quality"])
+        c[2].metric("Air quality (UK index)", f"{_air} of 10 ({daqi.band(_air)})")
         c[3].metric("Water level", f"{row['water_level']:.2f} m")
         c = st.columns(4)
         c[0].metric("Wind speed", f"{row['wind_speed']:.1f} m/s")
         c[1].metric("Wind chill", f"{row['wind_chill']:.1f}°C")
         c[2].metric("Heat index", f"{row['heat_index']:.1f}°C")
         c[3].metric("Pressure", f"{row['barometric_pressure']:.0f} hPa")
+        _advice = daqi.HEALTH_ADVICE[daqi.band(_air)]
+        st.caption(f"UK Daily Air Quality Index {_air} of 10: {daqi.band(_air)}. "
+                   f"Health advice: {_advice['general']} {_advice['at_risk']} "
+                   f"([gov.uk]({daqi.HEALTH_ADVICE_URL}); the index here is computed "
+                   "with Defra's rules from modelled or placeholder values, not an "
+                   "official reading.)")
 
         if not rrow.empty:
             r = rrow.iloc[0]
@@ -513,7 +523,7 @@ with tabs[2]:
                                  .dt.tz_convert(datetime.now().astimezone().tzinfo))
             st.subheader("Recent history (last 10 min, local time)")
             channels = [("temperature", "°C"), ("water_level", "m"),
-                        ("air_quality", "AQI"), ("barometric_pressure", "hPa")]
+                        ("air_quality", "UK DAQI 1-10"), ("barometric_pressure", "hPa")]
             for i, (ch, unit) in enumerate(channels):
                 if i % 2 == 0:
                     history_columns = st.columns(2)

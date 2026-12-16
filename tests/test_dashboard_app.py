@@ -70,6 +70,12 @@ def test_dashboard_renders_every_tab_with_live_data(detector, tmp_path, monkeypa
     assert "low temperature" not in page
     labels = {m.label for m in at.metric}
     assert {"Mode", "Average risk", "Total readings"} <= labels
+    # Air quality reads as the UK index with Defra's band word and health advice.
+    assert {"Air quality (UK index)", "Avg temp / highest air quality index"} <= labels
+    assert any(" of 10 (" in str(m.value) for m in at.metric if m.label == "Air quality (UK index)")
+    captions = " ".join(c.value for c in at.caption)
+    assert "UK Daily Air Quality Index" in captions and "Health advice:" in captions
+    assert "AQI" not in " ".join(str(m.label) for m in at.metric)
     nodes = at.sidebar.dataframe[0].value
     assert list(nodes.columns) == ["Node", "Score", "Band", "Source"]
     assert nodes["Score"].is_monotonic_decreasing
@@ -83,7 +89,7 @@ def test_dashboard_renders_every_tab_with_live_data(detector, tmp_path, monkeypa
     history = [json.loads(chart.proto.spec) for chart in at.tabs[2].get("plotly_chart")
                if any(trace.get("mode") == "lines" for trace in json.loads(chart.proto.spec)["data"])]
     assert [fig["layout"]["title"]["text"] for fig in history] == [
-        "Temperature (°C)", "Water level (m)", "Air quality (AQI)", "Barometric pressure (hPa)",
+        "Temperature (°C)", "Water level (m)", "Air quality (UK DAQI 1-10)", "Barometric pressure (hPa)",
     ]
 
 

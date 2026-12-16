@@ -1,4 +1,9 @@
-"""Canonical readings from recorded hourly arrays; no network or scenario deltas."""
+"""Canonical readings from recorded hourly arrays; no network or scenario deltas.
+
+Air quality is the UK Daily Air Quality Index, computed from the fixture's
+hourly pollutant concentrations (``fixture["pollutants"]``), whose lead-in
+hours complete the 24-hour and 8-hour means before the first replayed hour.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -6,9 +11,28 @@ from zoneinfo import ZoneInfo
 
 from config.nodes import NODES
 from simulation.replay_io import read_json
-from sensors.api_adapter import _eu_aqi_to_us_scale, _water_level_proxy
+from sensors import daqi
+from sensors.api_adapter import _water_level_proxy
 from sensors.base import SensorAdapter, make_reading
 from simulation.engine import _heat_index, _wind_chill
+
+
+def daqi_by_node(fixture: dict) -> dict[str, list[int | None]]:
+    """Each node's UK DAQI for every fixture hour (None where nothing is known)."""
+    block = fixture.get("pollutants")
+    if block is None:
+        raise ValueError("fixture has no pollutant concentrations for the UK DAQI; "
+                         "run scripts/fetch_history.py --add-pollutants")
+    lead = block["lead_in_hours"]
+    if block["hours"][lead:] != fixture["hours"]:
+        raise ValueError("pollutant hours do not line up with the fixture hours")
+    return {node_id: daqi.index_series(arrays)[lead:]
+            for node_id, arrays in block["nodes"].items()}
+
+
+def training_air(fixture: dict) -> dict:
+    """The training window's pollutant concentrations, with their lead-in hours."""
+    return fixture["training"]["pollutants"]
 
 
 class HistoryAdapter(SensorAdapter):
@@ -20,6 +44,7 @@ class HistoryAdapter(SensorAdapter):
         for node_id, values in self.rain_override.items():
             if node_id not in self.fixture["nodes"] or len(values) != len(self.fixture["hours"]):
                 raise ValueError("rain override must match an existing node and all event hours")
+        self.daqi = daqi_by_node(self.fixture)
 
     def read_hour(self, i: int) -> list[dict]:
         hours = self.fixture["hours"]
@@ -49,7 +74,9 @@ class HistoryAdapter(SensorAdapter):
                 wind_speed=wind, barometric_pressure=data["pressure_msl"][i],
                 wind_chill=wind_chill, heat_index=heat_index,
                 water_level=_water_level_proxy(env, total),
-                air_quality=_eu_aqi_to_us_scale(data["european_aqi"][i]),
+                air_quality=(self.daqi[node["node_id"]][i]
+                             if self.daqi[node["node_id"]][i] is not None
+                             else daqi.PLACEHOLDER_INDEX),
                 source=self.source, quality_flag="estimated", scenario="none", timestamp=timestamp,
             ))
         return readings

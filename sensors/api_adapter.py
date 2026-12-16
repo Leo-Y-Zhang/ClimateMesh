@@ -22,11 +22,14 @@ import urllib.parse
 import urllib.request
 
 from config.nodes import NODES
+from sensors import daqi
 from sensors.base import SensorAdapter, make_reading
 from simulation.engine import _heat_index, _wind_chill
 
 OPEN_METEO_FORECAST = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
+# Hourly concentrations (ug/m3) of the five pollutants the UK DAQI uses.
+AIR_POLLUTANTS_HOURLY = ",".join(daqi.POLLUTANTS)
 
 # Per-environment sensitivity converting rain fallen since local midnight
 # (mm) to a water-level proxy (m). River nodes respond most; urban least.
@@ -61,12 +64,21 @@ def _http_get_json(url: str, params: dict, timeout: float = 8.0) -> dict:
         raise ApiUnavailable(str(e)) from e
 
 
-def _eu_aqi_to_us_scale(eu_aqi: float | None) -> float:
-    """Open-Meteo returns a European AQI (0-100+). Map onto the 0-500 scale the
-    rest of the system uses so the risk engine thresholds stay consistent."""
-    if eu_aqi is None:
-        return 50.0
-    return max(0.0, min(500.0, eu_aqi * 2.5))
+def daqi_at_hour(air: dict, hour: datetime) -> int | None:
+    """The UK DAQI for ``hour`` from one location's hourly pollutant arrays.
+
+    Only hours up to and including ``hour`` enter the running means, so a
+    forecast hour later today can never raise the current index. None when
+    the hour is missing or no pollutant has a complete mean.
+    """
+    hourly = (air or {}).get("hourly") or {}
+    times = hourly.get("time") or []
+    key = hour.isoformat(timespec="minutes")
+    if key not in times:
+        return None
+    end = times.index(key) + 1
+    series = daqi.index_series({p: hourly[p][:end] for p in daqi.POLLUTANTS if p in hourly})
+    return series[-1] if series else None
 
 
 class ApiAdapter(SensorAdapter):
@@ -94,9 +106,12 @@ class ApiAdapter(SensorAdapter):
             "wind_speed_unit": "ms",
             "timezone": "auto", "forecast_days": 1,
         }, self.timeout)
+        # Yesterday's hours complete the 24-hour particle and 8-hour ozone
+        # means for every hour of today (UK DAQI averaging periods).
         air = _http_get_json(OPEN_METEO_AIR, {
             "latitude": lats, "longitude": lons,
-            "current": "european_aqi", "timezone": "auto",
+            "hourly": AIR_POLLUTANTS_HOURLY, "past_days": 1, "forecast_days": 1,
+            "timezone": "auto",
         }, self.timeout)
 
         # Open-Meteo returns a list (one element per coordinate) when multiple
@@ -151,7 +166,10 @@ class ApiAdapter(SensorAdapter):
 
             env = node["environment"]
             water = _water_level_proxy(env, precip)
-            aqi = _eu_aqi_to_us_scale(a.get("current", {}).get("european_aqi"))
+            # UK DAQI for this hour; a labelled Low placeholder if the hour has
+            # no concentrations (the reading is "estimated" either way).
+            index = daqi_at_hour(a, current)
+            aqi = index if index is not None else daqi.PLACEHOLDER_INDEX
 
             # Prefer Open-Meteo's apparent temperature; derive locally if absent.
             if apparent is None:

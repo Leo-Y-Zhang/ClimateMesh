@@ -35,9 +35,9 @@ with no cloud subscription.
 **Measured results** *(from this repo's deterministic simulation/demo pipeline —
 not field measurements; no physical sensor has been validated yet)*:
 
-- **476/476 automated tests pass** on Python 3.11 (Linux, 4 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **558/558 automated tests pass** on Python 3.11 (Linux, 16 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
-  correctly across scenarios: **normal stays SAFE** (avg risk 3.9, 0 alerts)
+  correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
   100.0, 4 alerts), and heatwave/smog/storm each escalate their own hazard
   profile. Output is deterministic — repeated runs print identical numbers.
@@ -122,11 +122,11 @@ throwaway database and prints a per-scenario summary. Real observed output:
 ==============================================================================
   Scenario     Avg   Max  Worst node             Level     Alerts
 ------------------------------------------------------------------------------
-  normal       3.9  11.4  Greenwich              SAFE           0
-  flood       44.2 100.0  Regent's Canal (Little Venice) CRITICAL       4
-  heatwave    78.8 100.0  Brixton                CRITICAL      12
-  smog        82.7 100.0  Brixton                CRITICAL      15
-  storm       98.1 100.0  Brixton                CRITICAL      20
+  normal       0.0   0.2  River Wandle (Wandsworth) SAFE           0
+  flood       41.0 100.0  Regent's Canal (Little Venice) CRITICAL       4
+  heatwave    75.9 100.0  Brixton                CRITICAL      13
+  smog        79.8  97.3  Stratford              CRITICAL      18
+  storm       94.7 100.0  Brixton                CRITICAL      20
 ------------------------------------------------------------------------------
   Risk is 0-100. Every reading above is source=demo, is_simulated=True.
 ==============================================================================
@@ -179,7 +179,7 @@ calibration and a ruler check: [docs/leaf_node.md](docs/leaf_node.md); the
 ## Quick start (any computer)
 
 **Prerequisites:** Python **3.11, 3.12 or 3.13** and `git`. The recorded-event
-replay was verified on Python 3.11.2; the current 476-test suite passes on Python 3.11.
+replay was verified on Python 3.11.2; the current 558-test suite passes on Python 3.11.
 CI runs 3.11 (what Raspberry Pi OS Bookworm
 ships) and 3.13 (what the Trixie-based release ships) on x86-64, plus 3.11 on
 a 64-bit Arm runner that installs prebuilt wheels only. Nothing else is needed
@@ -209,7 +209,7 @@ pytest
 step. One command runs everything a reviewer needs:
 
 ```bash
-python scripts/judge_validate.py   # smoke test + all 476 tests + 2 demo cycles + export
+python scripts/judge_validate.py   # smoke test + all 558 tests + 2 demo cycles + export
 python scripts/evaluate.py         # detection and false-alarm rates vs a thresholds-only baseline
 ```
 
@@ -352,6 +352,21 @@ file paths can be overridden with `PI_DAY_MODEL_PATH`, `PI_DAY_OS_RELEASE_PATH`,
 `PI_DAY_MEMINFO_PATH` and `PI_DAY_THERMAL_PATH` (the thermal override bypasses
 `vcgencmd measure_temp`). Optional `--output-dir` changes the report directory.
 
+## Field check and user test
+
+**Outdoor sensor check.** On the Pi, `python scripts/field_check.py log --days 5` runs
+the engine in hardware mode and keeps every reading of the physical sensor (`status`
+and `stop` too; `log` again resumes). Afterwards,
+`python scripts/field_check.py analyse --lat <lat> --lon <lon>` compares each hour with
+the nearest official airport station (METAR, measured) and Open-Meteo (modelled)
+against targets fixed in advance. The report and figure never contain the location.
+Protocol, targets and limits: [docs/field_check.md](docs/field_check.md).
+
+**Real-user test kit.** [docs/user_test/](docs/user_test/) has a one-page facilitator
+script and observation form, as Markdown and print-ready PDF, and a guide to turning
+what you see into one change, written up honestly. Participants are recorded by role
+only, with no recordings.
+
 ## Run commands
 
 ```bash
@@ -380,77 +395,81 @@ generator as `demo`, so "screenshot-stable" is exactly what you get.
 
 ## Replaying real London events
 
-Recorded weather, air and rainfall fixtures feed the production model, scoring,
+Recorded weather, air-quality and rainfall fixtures feed the production model, scoring,
 mesh and SQLite alert path offline. The **Real events** tab includes three original
-events, four 2023 development weeks and four fresh 2024 test weeks, all at 20 nodes.
+events, four 2023 weeks, four 2024 weeks and the four 2025 test weeks, all at 20 nodes.
 Readings retain `source="archive"`, `quality_flag="estimated"`, `is_simulated=True`.
 
-Round 1 made humidity supporting only and aligned training/serving water proxies,
-environment baselines, sea-level pressure and London midnight. Round 2 makes
-pressure supporting only too: **wind drives storms**. Smog mapping, cold curve,
-thresholds, bands, model contamination (0.05), multipliers and radius are unchanged.
-Before round 2, pressure ≤1000 hPa occurs in 14/720 flood training hours, 0/720 heat,
-50/720 Eunice; the 2023 March/June/September/December counts are 0/0/0/125.
+**Round 3 (current).** Smog is scored on the **UK Daily Air Quality Index**, computed
+with Defra's published breakpoints and averaging periods from hourly pollutant
+concentrations (ozone 8-hour, NO2 hourly, PM2.5 and PM10 24-hour running means; SO2
+hourly, the closest the data allow to Defra's 15-minute mean). Low (1-3) adds nothing,
+Moderate (4-6) is MODERATE, High (7-9) WARNING, Very High (10) CRITICAL. Supporting
+factors, the AI and the mesh together may now raise a node **at most one band** above
+its driving hazard's own band, and the explanation says when that cap applied.
+Everything else (cold and other curves, thresholds, AI formula, mesh, cooldown) is
+unchanged. The full method, protocol and limitations are in the
+[report](docs/replay_report.md).
 
-Counts now include **node episodes** (consecutive hours delivering the same hazard
-to one node) and **London-wide episodes** (per hazard, consecutive hours with any
-node alerting). Gaps or hazard changes break runs; sensor-check is a separate
-notification type. These are sampled notifications, not independently labelled
-weather incidents. Every summary also reports full-window and quiet-hour AI rates.
+Development data (the events and the 2023 and 2024 weeks, all seen before) went into
+round 3. The 2025 test weeks (first full Monday-Sunday week of March, June, September
+and December) were fixed, and the fifteen files that read, score, replay and compare
+the recorded weeks were hashed into [round-3-lock.json](evidence/replay/round-3-lock.json),
+committed and pushed
+(GitHub recorded 2026-12-16 00:14:55 UTC) before any 2025 data were fetched. Each cell
+is **alert-hours / node episodes / London-wide episodes**:
 
-All sequences below are **as found → round 1 → round 2**:
-
-| Original replay | First-six alerts | Quiet AI flags /120 | Event-hazard alert-hours | London episodes, all types |
-|---|---:|---:|---:|---:|
-| flood-2021-07-12-gauges | 117 → 0 → 0 | 88 → 0 → 0 | 306 → 20 → 20 | 4 → 3 → 3 |
-| flood-2021-07-12-grid | 119 → 0 → 0 | 92 → 0 → 0 | 306 → 4 → 4 | 4 → 5 → 5 |
-| heat-2022-07-19-grid | 0 → 0 → 0 | 72 → 0 → 0 | 399 → 396 → 396 | 8 → 8 → 8 |
-| storm-2022-02-18-grid | 23 → 2 → 0 | 76 → 2 → 2 | 232 → 220 → 129 | 2 → 1 → 2 |
-
-All three events now have **zero quiet alerts**. The heat peak (38.0°C,
-2022-07-19 12:00) and Eunice sustained-wind peak (19.38 m/s, 2022-02-18 12:00)
-still raise CRITICAL 100.0 at CAMDEN. PUTNEY fed by Putney Heath remains
-WARNING **67.3 at 16:00**, CRITICAL **85.6 at 18:00**, peak **100.0 at 19:00**,
-all partially corroborated; its grid peak remains MODERATE **53.4 at 20:00**.
-The gauge records 47.21 mm in the local window versus Mitcham's 2.22 mm.
-
-The 2023 weeks have been seen and are development evidence. Their totals are
-**7,691 → 4,681 → 4,185 alert-hours**, **1,305 → 816 → 816 node episodes** and
-**74 → 48 → 46 London-wide episodes**. March cold/smog alerts and episode counts
-increase from round 1; December smog increases too. Final 2023 AI firing rates are
-**46.31%, 29.73%, 43.01%, 8.54%** (quiet: **30%, 0%, 20%, 10%**). The feature audit
-found no further clear conversion mismatch. Single-location training and future
-weather/air distribution shift remain limitations; the AI was not retuned.
-
-The fresh test rule was fixed in advance: first full Monday–Sunday weeks of
-March, June, September and December 2024, each with its own preceding 30-day
-training window. Scoring was frozen before their results were run or inspected.
-Each cell below is **alert-hours / node episodes / London-wide episodes**:
-
-| 2024 test week | As found | Final |
+| Weeks | Round 2 | Round 3 |
 |---|---:|---:|
-| 2024-03-04 | 2123 / 366 / 21 | 1070 / 211 / 15 |
-| 2024-06-03 | 371 / 107 / 10 | 41 / 15 / 1 |
-| 2024-09-02 | 1604 / 272 / 16 | 501 / 110 / 9 |
-| 2024-12-02 | 1461 / 199 / 10 | 380 / 48 / 4 |
-| Total | 5559 / 944 / 57 | 1992 / 384 / 29 |
+| 2023 (development) | 4185 / 816 / 46 | 1601 / 302 / 20 |
+| 2024 (development for round 3) | 1992 / 384 / 29 | 147 / 29 / 2 |
+| **2025 (locked test)** | 1839 / 359 / 30 | **595 / 108 / 13** |
 
-Final 2024 alerts are smog **1,855 hours / 358 node episodes / 28 London episodes**
-and cold **137 / 26 / 1**. **1,987/1,992** remain below WARNING on the driving
-hazard sub-score alone; the broad zero target is still unmet. March's first six
-hours still raise **119 alerts**, September **5**. Test-year AI firing is
-**2.86%, 0.21%, 21.64%, 11.73%** (quiet **0.83%, 0%, 4.17%, 0%**). Final smog
-warnings include EAQI **37** with AI 1.26 and mesh 1.2; March cold warnings span
-**−0.9 to 1.6°C**. These results are reported without tuning on the test year.
+Round 2's 2025 row is the unchanged round-2 code run on the same fixtures, for context.
+Round 3's 2025 alerts are cold 478 hours, flood 61 (one wet day, 3 September), smog 28
+and sensor-check 28. No round-3 alert anywhere has a driving hazard that is SAFE on
+its own (round 2 had 228 such alerts in development). **Worse:** cold is untouched by
+round 3 and is now most of what remains; March 2025 cold alerts rose 97 → 372 as hours
+that round 2 had labelled smog became cold, and March still alerts in its first six
+hours (116). The gauge-fed PUTNEY flood now first warns at 17:00, not 16:00.
 
-Synthetic full-system 90% detection remains worse than as found:
-**0.80 → 1.00 → 1.00** intensity; full-intensity detection stays 120/120 and
-stuck-sensor false flood alerts stay 0/90. Flood demo average/alerts change
-**50.8/10 → 43.0/4 → 44.2/4**. Eunice London storm episodes split **1 → 1 → 2**
-while event alert-hours fall. Fewer alert-hours do not guarantee fewer episodes
-or better calibration. See the [three-stage report](docs/replay_report.md),
-[complete alert CSV with episode markers](evidence/replay/held-out-alerts.csv.gz),
-and [comparison figure](evidence/replay/figures/calibration-before-after.png).
+**Checked against measured air quality.** For every replayed day, London's measured
+UK index (the highest of ten Defra AURN monitoring sites, background and roadside,
+scored with the same rules; [measured-daqi.json](evidence/replay/measured-daqi.json))
+was compared with whether any node raised a smog alert:
+
+| Days | Measured Moderate or worse | Round 2: hits / misses / false alarms | Round 3: hits / misses / false alarms |
+|---|---:|---:|---:|
+| 60 development | 12 | 12 / 0 / 30 | 6 / 6 / 0 |
+| 28 in 2025 | 4 | 4 / 0 / 11 | 1 / 3 / 1 |
+
+Round 3 removed almost all false alarms and alerted on every measured High day in
+development (4 of 4), but it misses many Moderate days (9 of 16, index 4-5), which by design
+reach WARNING only when another factor adds a band. Monitors are points, the model
+input is an 11 km grid and the nodes are illustrative, so these counts describe these
+windows only.
+
+The fixtures were also found to carry UTC hour labels in summer windows (Open-Meteo
+applies the offset in force when data are requested), so summer replay times run an
+hour early; round 3 leaves this unchanged and the report explains it. Synthetic
+evaluation: quiet frames stay 0/30 false alarms, stuck-sensor false flood alerts stay
+0/90 for the full system, and full-system 90 % detection still first occurs at
+intensity 1.00 (0.50: 35.0 % → 31.7 %, 0.70: 50.8 % → 70.0 %).
+
+**Earlier rounds** (kept in [round-2/](evidence/replay/round-2/), [round-1/](evidence/replay/round-1/)
+and [as-found/](evidence/replay/as-found/)): round 1 made humidity supporting only and
+aligned training and serving; round 2 made pressure supporting only. Original events,
+**as found → round 1 → round 2 → round 3**:
+
+| Original replay | First-six alerts | Event-hazard alert-hours | London episodes, all types |
+|---|---:|---:|---:|
+| flood-2021-07-12-gauges | 117 → 0 → 0 → 0 | 306 → 20 → 20 → 20 | 4 → 3 → 3 → 2 |
+| flood-2021-07-12-grid | 119 → 0 → 0 → 0 | 306 → 4 → 4 → 5 | 4 → 5 → 5 → 2 |
+| heat-2022-07-19-grid | 0 → 0 → 0 → 0 | 399 → 396 → 396 → 391 | 8 → 8 → 8 → 4 |
+| storm-2022-02-18-grid | 23 → 2 → 0 → 0 | 232 → 220 → 129 → 101 | 2 → 1 → 2 → 1 |
+
+The heat peak (38.0°C, labelled 2022-07-19 12:00) and Eunice sustained-wind peak
+(19.38 m/s, labelled 2022-02-18 12:00) still raise CRITICAL 100.0 at CAMDEN.
 
 ```bash
 # Network: fetch/recheck public fixtures (ignores retrieved_utc only):
@@ -462,32 +481,36 @@ python scripts/replay_event.py --all
 python scripts/calibration_report.py
 python scripts/replay_figures.py
 python scripts/reproduce_as_found.py --out out/as-found-check
+python scripts/reproduce_round2.py --out out/round-2-check
+python scripts/measured_daqi.py      # downloads UK-AIR CSVs once (not stored in git)
 python -m streamlit run dashboard/app.py
 ```
 
 Replay JSON uses compact sorted keys and LF; held-out weeks and preserved stages
 use deterministic `.json.gz` with zero timestamp and no embedded filename. All
-readers accept plain or gzip JSON; the complete CSV is gzip too. Evidence is
-**8,054,696 bytes (8.055 MB)**, under 12 MB. All twelve final replay outputs are
-byte-identical across two runs with different `PYTHONHASHSEED`. Baseline snapshots
-and manifests are under `evidence/replay/as-found/`. The as-found code is commit
-`d856c4e` in this repository's history; a self-contained source snapshot, verified
-against all eight original outputs, also makes all twelve baseline replays
-reproducible without Git.
+readers accept plain or gzip JSON; the complete alert CSV is gzip too. Evidence is
+**10,849,513 bytes (10.85 MB)**, under 12 MB. All sixteen round-3 replay outputs are
+byte-identical across two runs with different `PYTHONHASHSEED`. The round-2 outputs
+reproduce byte for byte from commit `4c1f4b0` on today's fixtures, and the as-found
+baseline (commit `d856c4e`, plus a self-contained source snapshot) reproduces all twelve
+of its replays without Git.
 
 **Limitations:** gridded reanalysis smooths local rainfall; nearby nodes can share
 a cell, so mesh agreement is dependent evidence. Water is a rainfall proxy, not
 measured depth. Only two all-Good gauges qualify within 3 km; the UTC gauge request
 omits the first BST hour, whose empty bucket is a gap rather than dryness. Wind
-uses sustained speed, not gusts. Training uses one central weather location.
-There are no independently labelled precision/recall results for these weeks.
-This is retrospective evidence, not a forecast or field validation. Source URLs,
-retrieval times, licences and attributions remain in each fixture.
+uses sustained speed, not gusts. Training uses one central weather location. Air
+quality is the UK index computed from modelled concentrations, not an official
+reading. The only independent labels are for smog, on 88 days. This is
+retrospective evidence, not a forecast or field validation. Source URLs, retrieval
+times, licences and attributions remain in each fixture.
 
 ## Screenshots
 
-Captured from this exact tree in **demo / judge mode** (flood scenario unless
-stated). Every panel self-labels its data source — here **Digital Twin
+Captured in **demo / judge mode** (flood scenario unless stated) before round 3,
+so air quality still shows the retired 0-500 "AQI" scale where it appears; the
+dashboard now shows the UK index (for example "3 of 10 (Low)") with Defra's health
+advice. Every panel self-labels its data source — here **Digital Twin
 (Demo)** — so nothing is passed off as a real measurement. The full set,
 including the terminal evidence, is in [`docs/screenshots/`](docs/screenshots/).
 
@@ -570,6 +593,7 @@ ClimateMesh/
   config/nodes.py            # 20 named London nodes + mesh neighbour map
   sensors/
     base.py                  # canonical reading shape + adapter base class
+    daqi.py                  # UK Daily Air Quality Index from pollutant concentrations (Defra rules)
     simulated_adapter.py     # offline / demo data
     api_adapter.py           # live Open-Meteo data (falls back if offline)
     vernier_adapter.py       # physical Vernier sensor (falls back if absent)
@@ -595,6 +619,7 @@ ClimateMesh/
     run_validation.py        # one-command pass/fail validation
     smoke_test.py            # fast end-to-end check
     pi_benchmark.py          # measures cycle time + memory on this machine, prints a sentence
+    measured_daqi.py         # smog alert days vs measured UK index at London AURN sites
   tests/                     # pytest suite
   docs/                      # hardware driver setup, integration plan, evidence checklist, screenshots
 ```
@@ -618,8 +643,14 @@ We label exactly what this is and is not, so judges never have to guess:
 - **Hardware mode never measures air quality or water level.** The GDX-WTHR senses
   temperature, humidity, wind and pressure only — it does **not** sense air quality
   or water level. In `hardware` mode those two channels are conservative
-  placeholders, so the whole reading is flagged `quality_flag="estimated"` (never
-  `"ok"`): a `hardware`/`ok` label must never cover a non-measured channel.
+  placeholders (air quality: UK index 2, Low), so the whole reading is flagged
+  `quality_flag="estimated"` (never `"ok"`): a `hardware`/`ok` label must never
+  cover a non-measured channel.
+- **Air quality is the UK Daily Air Quality Index, estimated.** In `api` and
+  recorded modes it is computed with Defra's breakpoints and averaging periods
+  from modelled (CAMS) pollutant concentrations, with an hourly SO2 mean standing
+  in for Defra's 15-minute mean. It is flagged `estimated` and is not an official
+  Defra reading; see `sensors/daqi.py` for the sources.
 - **API water level is a proxy, not a river gauge.** In `api`/historical modes the
   `water_level` channel is derived from precipitation, so it is flagged
   `quality_flag="estimated"` — it is an indicator, not a measured gauge reading.
@@ -655,7 +686,8 @@ training paths (`run.py --ai-training ...`):
 - **`synthetic` (default):** 2000 deterministic synthetic *normal* samples — no
   internet, used by CI, the smoke test, and `--once`. Fully reproducible.
 - **`historical` / `auto`:** ~30 days of **real** hourly Open-Meteo *archive*
-  (ERA5) weather + air quality for one representative central-London point
+  (ERA5) weather + air quality (pollutant concentrations turned into the UK
+  index exactly as serving does) for one representative central-London point
   (the CENTRAL-LDN node), replicated for every environment water baseline with
   rainfall accumulated since local midnight. The first fetch is
   cached to `ai/_archive_cache.json`, so repeat runs train offline. If the
@@ -674,8 +706,10 @@ to **1.5×** (measured range 1.25×–1.36×).
 ## How the risk score works
 
 For each node the engine computes four 0–100 hazard sub-scores — temperature,
-air quality, water level and wind — plus supporting humidity and pressure. The
-worst hazard plus 20% of the remaining terms forms the 0–100 **base score**.
+air quality, water level and wind — plus supporting humidity and pressure. Air
+quality is the UK Daily Air Quality Index: Low (1-3) scores 0, Moderate (4-6)
+30-50, High (7-9) 60-73.3 and Very High (10) 80, so Defra's band and ours agree.
+The worst hazard plus 20% of the remaining terms forms the 0–100 **base score**.
 Humidity and pressure never select the hazard or lead its factor ordering;
 explanations show them as support. Wind selects a storm. Temperature is two-sided: frost is a **cold**
 hazard with its own playbook. It then applies:
@@ -684,6 +718,11 @@ hazard with its own playbook. It then applies:
   Isolation Forest confirms an anomaly, and exactly 1.0× otherwise), and
 - **Mesh multiplier** (1.2×) when **2+ adjacent nodes** show the same trend — a
   single spike is trusted less than a correlated regional event.
+
+Together, supporting terms and both multipliers may raise a node **at most one
+band** above the band its driving hazard reaches on its own: a SAFE hazard can
+never alert, a MODERATE one reaches at most WARNING, and only a hazard already at
+WARNING can become CRITICAL. The explanation says when this cap applied.
 
 | Score | Level | Meaning |
 |------:|-------|---------|
@@ -739,7 +778,7 @@ action playbooks**, **mesh correlation**, a **local digital twin**, and
 ```bash
 python scripts/judge_validate.py     # one command: smoke + pytest + demos + export
 python scripts/demo_tour.py          # one command: all 5 scenarios, deterministic
-pytest                               # the full unit-test suite (476 tests)
+pytest                               # the full unit-test suite (558 tests)
 python scripts/smoke_test.py
 python scripts/run_validation.py --mode demo --scenario flood
 python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION
