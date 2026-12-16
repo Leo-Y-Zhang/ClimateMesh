@@ -1,8 +1,8 @@
 """The round-3 pre-registration lock still describes the code that scored 2025.
 
 evidence/replay/round-3-lock.json was committed and pushed before any 2025
-data were fetched or scored. It pins every scoring, feature, adapter and
-comparison-method file. The one change it allows afterwards is adding the four
+data were fetched or scored. It pins the fifteen files that read, score,
+replay and compare the recorded weeks. The one change it allows afterwards is adding the four
 predeclared 2025 weeks to EVENTS in scripts/fetch_history.py; removing exactly
 those lines must restore the locked bytes.
 """

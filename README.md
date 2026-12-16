@@ -383,8 +383,9 @@ unchanged. The full method, protocol and limitations are in the
 
 Development data (the events and the 2023 and 2024 weeks, all seen before) went into
 round 3. The 2025 test weeks (first full Monday-Sunday week of March, June, September
-and December) were fixed and every scoring, feature, adapter and comparison file was
-hashed into [round-3-lock.json](evidence/replay/round-3-lock.json), committed and pushed
+and December) were fixed, and the fifteen files that read, score, replay and compare
+the recorded weeks were hashed into [round-3-lock.json](evidence/replay/round-3-lock.json),
+committed and pushed
 (GitHub recorded 2026-12-16 00:14:55 UTC) before any 2025 data were fetched. Each cell
 is **alert-hours / node episodes / London-wide episodes**:
 
