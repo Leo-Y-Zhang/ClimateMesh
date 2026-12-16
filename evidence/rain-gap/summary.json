@@ -1,0 +1,2654 @@
+{
+ "data": {
+  "coverage": {
+   "cells": {
+    "ifs9": 22,
+    "ukv2": 33
+   },
+   "gauge_hours": 1446192,
+   "primary_gauge_hours_with_grid": {
+    "ifs9": 1029485,
+    "ukv2": 752134
+   },
+   "qcodes": {
+    "Edited": 14502
+   },
+   "readings": {
+    "completeness_incomplete": 1560318,
+    "conflicting_repeats": 0,
+    "identical_repeats": 0,
+    "missing_flag": 58273,
+    "off_quarter": 2,
+    "outside_axis": 2693,
+    "rows": 5521131
+   },
+   "status": {
+    "E": 293,
+    "G": 1029485,
+    "M": 81346,
+    "S": 250394,
+    "U": 84674,
+    "X": 0
+   }
+  },
+  "deviations": [],
+  "first_hour_end": "2021-01-01T01:00:00Z",
+  "gauges": 33,
+  "hours": 43824,
+  "last_hour_end": "2026-01-01T00:00:00Z",
+  "sources": {
+   "EA Hydrology 15-minute rainfall": {
+    "files": 166,
+    "first_retrieved_utc": "2026-12-16T04:27:03Z",
+    "last_retrieved_utc": "2026-12-16T04:39:41Z"
+   },
+   "ECMWF IFS 9 km": {
+    "files": 33,
+    "first_retrieved_utc": "2026-12-16T04:39:45Z",
+    "last_retrieved_utc": "2026-12-16T04:41:52Z"
+   },
+   "Met Office UKV 2 km": {
+    "files": 33,
+    "first_retrieved_utc": "2026-12-16T04:42:05Z",
+    "last_retrieved_utc": "2026-12-16T04:45:53Z"
+   }
+  },
+  "station_list_check": {
+   "frozen": 33,
+   "frozen_not_live": [],
+   "live_in_rule": 33,
+   "live_not_frozen": []
+  }
+ },
+ "event_days": [
+  {
+   "day": "2021-07-12",
+   "gauge_hours": 2,
+   "gauges": 2,
+   "grid_below_low": 2,
+   "grid_mm_at_max": 2.8,
+   "max_gauge": "How Green",
+   "max_gauge_mm": 31.76,
+   "max_hour_end": "2021-07-12T15:00:00Z"
+  },
+  {
+   "day": "2021-07-25",
+   "gauge_hours": 4,
+   "gauges": 3,
+   "grid_below_low": 4,
+   "grid_mm_at_max": 0.1,
+   "max_gauge": "Luxborough Lane",
+   "max_gauge_mm": 35.68,
+   "max_hour_end": "2021-07-25T15:00:00Z"
+  },
+  {
+   "day": "2021-10-05",
+   "gauge_hours": 1,
+   "gauges": 1,
+   "grid_below_low": 0,
+   "grid_mm_at_max": 6.8,
+   "max_gauge": "Putney Heath",
+   "max_gauge_mm": 20.28,
+   "max_hour_end": "2021-10-05T04:00:00Z"
+  },
+  {
+   "day": "2021-10-20",
+   "gauge_hours": 1,
+   "gauges": 1,
+   "grid_below_low": 0,
+   "grid_mm_at_max": 6.8,
+   "max_gauge": "Bexley",
+   "max_gauge_mm": 20.64,
+   "max_hour_end": "2021-10-20T21:00:00Z"
+  },
+  {
+   "day": "2022-08-17",
+   "gauge_hours": 2,
+   "gauges": 2,
+   "grid_below_low": 2,
+   "grid_mm_at_max": 0.0,
+   "max_gauge": "Chalk Bridge Sluice",
+   "max_gauge_mm": 25.8,
+   "max_hour_end": "2022-08-17T16:00:00Z"
+  },
+  {
+   "day": "2024-08-01",
+   "gauge_hours": 1,
+   "gauges": 1,
+   "grid_below_low": 1,
+   "grid_mm_at_max": 0.0,
+   "max_gauge": "New Addington",
+   "max_gauge_mm": 53.0,
+   "max_hour_end": "2024-08-01T19:00:00Z"
+  },
+  {
+   "day": "2024-09-22",
+   "gauge_hours": 1,
+   "gauges": 1,
+   "grid_below_low": 1,
+   "grid_mm_at_max": 0.3,
+   "max_gauge": "Beddington",
+   "max_gauge_mm": 22.84,
+   "max_hour_end": "2024-09-23T00:00:00Z"
+  },
+  {
+   "day": "2024-09-23",
+   "gauge_hours": 2,
+   "gauges": 2,
+   "grid_below_low": 2,
+   "grid_mm_at_max": 1.0,
+   "max_gauge": "Norwood",
+   "max_gauge_mm": 22.5,
+   "max_hour_end": "2024-09-23T02:00:00Z"
+  }
+ ],
+ "headline": {
+  "event_days": 8,
+  "gauges": 11,
+  "grid_low_mm": 5.0,
+  "interval": [
+   0.5556,
+   1.0
+  ],
+  "interval_level": 0.95,
+  "k": 12,
+  "model": "ifs9",
+  "n": 14,
+  "share": 0.8571,
+  "threshold_mm": 20.0
+ },
+ "per_gauge": [
+  {
+   "distance_km": 5.394,
+   "events": {
+    "10.0": {
+     "grid_below_low": 2,
+     "n": 3
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 22505,
+    "M": 65,
+    "S": 21254,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Holland Park",
+   "reference": "246424TP"
+  },
+  {
+   "distance_km": 8.35,
+   "events": {
+    "10.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 1,
+    "G": 19707,
+    "M": 16460,
+    "S": 7204,
+    "U": 452,
+    "X": 0
+   },
+   "label": "Deptford",
+   "reference": "289102TP"
+  },
+  {
+   "distance_km": 9.248,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 8
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 2
+    },
+    "30.0": {
+     "grid_below_low": 1,
+     "n": 1
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 35570,
+    "M": 6800,
+    "S": 1348,
+    "U": 106,
+    "X": 0
+   },
+   "label": "Putney Heath",
+   "reference": "287283TP"
+  },
+  {
+   "distance_km": 9.471,
+   "events": {
+    "10.0": {
+     "grid_below_low": 2,
+     "n": 2
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 17679,
+    "M": 70,
+    "S": 23390,
+    "U": 2685,
+    "X": 0
+   },
+   "label": "Hornsey",
+   "reference": "245176TP"
+  },
+  {
+   "distance_km": 9.604,
+   "events": {
+    "10.0": {
+     "grid_below_low": 9,
+     "n": 9
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 43409,
+    "M": 98,
+    "S": 279,
+    "U": 38,
+    "X": 0
+   },
+   "label": "Norwood",
+   "reference": "288092TP"
+  },
+  {
+   "distance_km": 10.408,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 8
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 43484,
+    "M": 16,
+    "S": 320,
+    "U": 4,
+    "X": 0
+   },
+   "label": "Mitcham",
+   "reference": "287946TP"
+  },
+  {
+   "distance_km": 11.328,
+   "events": {
+    "10.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 2,
+    "G": 6801,
+    "M": 32887,
+    "S": 3906,
+    "U": 228,
+    "X": 0
+   },
+   "label": "Brent",
+   "reference": "246847TP"
+  },
+  {
+   "distance_km": 12.329,
+   "events": {
+    "10.0": {
+     "grid_below_low": 8,
+     "n": 10
+    },
+    "20.0": {
+     "grid_below_low": 2,
+     "n": 2
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 26327,
+    "M": 615,
+    "S": 16882,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Chalk Bridge Sluice",
+   "reference": null
+  },
+  {
+   "distance_km": 13.321,
+   "events": {
+    "10.0": {
+     "grid_below_low": 6,
+     "n": 6
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 245,
+    "G": 27252,
+    "M": 16,
+    "S": 16311,
+    "U": 0,
+    "X": 0
+   },
+   "label": "The Avenue North",
+   "reference": "380002TP"
+  },
+  {
+   "distance_km": 13.943,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 8
+    },
+    "20.0": {
+     "grid_below_low": 2,
+     "n": 2
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 35500,
+    "M": 47,
+    "S": 4294,
+    "U": 3983,
+    "X": 0
+   },
+   "label": "Wanstead",
+   "reference": "239374TP"
+  },
+  {
+   "distance_km": 13.99,
+   "events": {
+    "10.0": {
+     "grid_below_low": 5,
+     "n": 6
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 1,
+    "G": 37999,
+    "M": 2,
+    "S": 5818,
+    "U": 4,
+    "X": 0
+   },
+   "label": "Beckenham College",
+   "reference": null
+  },
+  {
+   "distance_km": 14.088,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 8
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 32926,
+    "M": 42,
+    "S": 1570,
+    "U": 9286,
+    "X": 0
+   },
+   "label": "Beddington",
+   "reference": "287864TP"
+  },
+  {
+   "distance_km": 14.938,
+   "events": {
+    "10.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 21992,
+    "M": 1541,
+    "S": 8165,
+    "U": 12126,
+    "X": 0
+   },
+   "label": "Gascoigne Road",
+   "reference": "239579TP"
+  },
+  {
+   "distance_km": 15.999,
+   "events": {
+    "10.0": {
+     "grid_below_low": 9,
+     "n": 11
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 43083,
+    "M": 170,
+    "S": 568,
+    "U": 3,
+    "X": 0
+   },
+   "label": "Hogsmill",
+   "reference": "286392TP"
+  },
+  {
+   "distance_km": 16.842,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 7
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 4,
+    "G": 23340,
+    "M": 6048,
+    "S": 97,
+    "U": 14335,
+    "X": 0
+   },
+   "label": "Allenby",
+   "reference": null
+  },
+  {
+   "distance_km": 17.094,
+   "events": {
+    "10.0": {
+     "grid_below_low": 8,
+     "n": 9
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 43236,
+    "M": 18,
+    "S": 569,
+    "U": 1,
+    "X": 0
+   },
+   "label": "Cheam",
+   "reference": "287141TP"
+  },
+  {
+   "distance_km": 17.21,
+   "events": {
+    "10.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 20,
+    "G": 29977,
+    "M": 0,
+    "S": 13827,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Stanmore",
+   "reference": "246726TP"
+  },
+  {
+   "distance_km": 17.451,
+   "events": {
+    "10.0": {
+     "grid_below_low": 1,
+     "n": 3
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 2,
+    "G": 43329,
+    "M": 493,
+    "S": 0,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Danson Park",
+   "reference": "291477TP"
+  },
+  {
+   "distance_km": 17.453,
+   "events": {
+    "10.0": {
+     "grid_below_low": 5,
+     "n": 5
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 1,
+     "n": 1
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 16159,
+    "M": 43,
+    "S": 10315,
+    "U": 17307,
+    "X": 0
+   },
+   "label": "Luxborough Lane",
+   "reference": "540001RG"
+  },
+  {
+   "distance_km": 18.204,
+   "events": {
+    "10.0": {
+     "grid_below_low": 5,
+     "n": 6
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 40982,
+    "M": 1036,
+    "S": 1694,
+    "U": 112,
+    "X": 0
+   },
+   "label": "Purley Oaks",
+   "reference": "287722TP"
+  },
+  {
+   "distance_km": 18.382,
+   "events": {
+    "10.0": {
+     "grid_below_low": 4,
+     "n": 6
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 36476,
+    "M": 174,
+    "S": 7174,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Crossness",
+   "reference": "290007TP"
+  },
+  {
+   "distance_km": 19.127,
+   "events": {
+    "10.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 26229,
+    "M": 338,
+    "S": 17255,
+    "U": 2,
+    "X": 0
+   },
+   "label": "Pinner Cemetery",
+   "reference": "247281TP"
+  },
+  {
+   "distance_km": 19.903,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 8
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 1,
+     "n": 1
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 1,
+    "G": 32381,
+    "M": 681,
+    "S": 10761,
+    "U": 0,
+    "X": 0
+   },
+   "label": "New Addington",
+   "reference": "288504TP"
+  },
+  {
+   "distance_km": 19.96,
+   "events": {
+    "10.0": {
+     "grid_below_low": 4,
+     "n": 5
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 11,
+    "G": 43044,
+    "M": 25,
+    "S": 637,
+    "U": 107,
+    "X": 0
+   },
+   "label": "Bexley",
+   "reference": "E15500"
+  },
+  {
+   "distance_km": 20.516,
+   "events": {
+    "10.0": {
+     "grid_below_low": 5,
+     "n": 5
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 28248,
+    "M": 334,
+    "S": 9358,
+    "U": 5884,
+    "X": 0
+   },
+   "label": "Raf Northolt",
+   "reference": "247344TP"
+  },
+  {
+   "distance_km": 21.004,
+   "events": {
+    "10.0": {
+     "grid_below_low": 8,
+     "n": 9
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 39954,
+    "M": 0,
+    "S": 3870,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Epping Forest",
+   "reference": "239258TP"
+  },
+  {
+   "distance_km": 21.888,
+   "events": {
+    "10.0": {
+     "grid_below_low": 2,
+     "n": 4
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 22813,
+    "M": 12089,
+    "S": 8217,
+    "U": 705,
+    "X": 0
+   },
+   "label": "Orpington",
+   "reference": "291241TP"
+  },
+  {
+   "distance_km": 22.244,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 8
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 1,
+     "n": 1
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 43522,
+    "M": 8,
+    "S": 292,
+    "U": 2,
+    "X": 0
+   },
+   "label": "How Green",
+   "reference": "287451TP"
+  },
+  {
+   "distance_km": 22.548,
+   "events": {
+    "10.0": {
+     "grid_below_low": 4,
+     "n": 4
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 24896,
+    "M": 1141,
+    "S": 17787,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Heathrow Airport",
+   "reference": "247540TP"
+  },
+  {
+   "distance_km": 24.034,
+   "events": {
+    "10.0": {
+     "grid_below_low": 14,
+     "n": 15
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 34189,
+    "M": 42,
+    "S": 613,
+    "U": 8980,
+    "X": 0
+   },
+   "label": "Havering Bower",
+   "reference": "000180TP"
+  },
+  {
+   "distance_km": 24.287,
+   "events": {
+    "10.0": {
+     "grid_below_low": 3,
+     "n": 4
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 3,
+    "G": 30593,
+    "M": 1,
+    "S": 13227,
+    "U": 0,
+    "X": 0
+   },
+   "label": "North Mymms",
+   "reference": "276316TP"
+  },
+  {
+   "distance_km": 24.343,
+   "events": {
+    "10.0": {
+     "grid_below_low": 7,
+     "n": 7
+    },
+    "20.0": {
+     "grid_below_low": 0,
+     "n": 0
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 3,
+    "G": 31509,
+    "M": 43,
+    "S": 3945,
+    "U": 8324,
+    "X": 0
+   },
+   "label": "Darnicle Hill",
+   "reference": "244569TP"
+  },
+  {
+   "distance_km": 24.841,
+   "events": {
+    "10.0": {
+     "grid_below_low": 6,
+     "n": 6
+    },
+    "20.0": {
+     "grid_below_low": 1,
+     "n": 1
+    },
+    "30.0": {
+     "grid_below_low": 0,
+     "n": 0
+    }
+   },
+   "good_hours_without_grid": 0,
+   "hours": {
+    "E": 0,
+    "G": 24374,
+    "M": 3,
+    "S": 19447,
+    "U": 0,
+    "X": 0
+   },
+   "label": "Radlett",
+   "reference": "277407TP"
+  }
+ ],
+ "primary": {
+  "ifs9": {
+   "contingency": {
+    "10.0": {
+     "both": 0,
+     "false_alarm_ratio": 1.0,
+     "frequency_bias": 0.1186,
+     "gauge_only": 194,
+     "grid_only": 23,
+     "hit_rate": 0.0,
+     "neither": 1029268
+    },
+    "20.0": {
+     "both": 0,
+     "false_alarm_ratio": null,
+     "frequency_bias": 0.0,
+     "gauge_only": 14,
+     "grid_only": 0,
+     "hit_rate": 0.0,
+     "neither": 1029471
+    },
+    "30.0": {
+     "both": 0,
+     "false_alarm_ratio": null,
+     "frequency_bias": 0.0,
+     "gauge_only": 4,
+     "grid_only": 0,
+     "hit_rate": 0.0,
+     "neither": 1029481
+    }
+   },
+   "gauge_hours": 1029485,
+   "reverse": {
+    "10.0": {
+     "gauge_below_mirror": {
+      "k": 23,
+      "share": 1.0
+     },
+     "gauge_dry": {
+      "k": 5,
+      "share": 0.2174
+     },
+     "gauge_near_dry": {
+      "k": 15,
+      "share": 0.6522
+     },
+     "n": 23
+    },
+    "20.0": {
+     "gauge_below_mirror": {
+      "k": 0,
+      "share": null
+     },
+     "gauge_dry": {
+      "k": 0,
+      "share": null
+     },
+     "gauge_near_dry": {
+      "k": 0,
+      "share": null
+     },
+     "n": 0
+    },
+    "5.0": {
+     "gauge_below_mirror": {
+      "k": 538,
+      "share": 0.8152
+     },
+     "gauge_dry": {
+      "k": 130,
+      "share": 0.197
+     },
+     "gauge_near_dry": {
+      "k": 307,
+      "share": 0.4652
+     },
+     "n": 660
+    }
+   },
+   "thresholds": {
+    "10.0": {
+     "clock_hours": 108,
+     "distributions": {
+      "difference_mm": {
+       "max": 53.0,
+       "mean": 11.997,
+       "min": 2.73,
+       "n": 194,
+       "p10": 7.46,
+       "p25": 9.512,
+       "p50": 11.025,
+       "p75": 13.473,
+       "p90": 16.75
+      },
+      "gauge_mm": {
+       "max": 53.0,
+       "mean": 13.772,
+       "min": 10.0,
+       "n": 194,
+       "p10": 10.193,
+       "p25": 10.955,
+       "p50": 12.21,
+       "p75": 15.032,
+       "p90": 18.6
+      },
+      "grid_max_3h_mm": {
+       "max": 9.1,
+       "mean": 2.61,
+       "min": 0.0,
+       "n": 194,
+       "p10": 0.2,
+       "p25": 0.7,
+       "p50": 2.3,
+       "p75": 3.8,
+       "p90": 6.17
+      },
+      "grid_mm": {
+       "max": 9.1,
+       "mean": 1.775,
+       "min": 0.0,
+       "n": 194,
+       "p10": 0.0,
+       "p25": 0.2,
+       "p50": 1.0,
+       "p75": 2.475,
+       "p90": 5.4
+      },
+      "ratio": {
+       "max": 0.7612,
+       "mean": 0.1373,
+       "min": 0.0,
+       "n": 194,
+       "p10": 0.0,
+       "p25": 0.0119,
+       "p50": 0.0752,
+       "p75": 0.2082,
+       "p90": 0.3874
+      }
+     },
+     "event_days": 69,
+     "gauges": 32,
+     "grid_at_or_above_threshold": {
+      "k": 0,
+      "share": 0.0
+     },
+     "grid_below_low": {
+      "k": 170,
+      "share": 0.8763
+     },
+     "grid_below_low_all_3h": {
+      "k": 159,
+      "share": 0.8196
+     },
+     "n": 194
+    },
+    "20.0": {
+     "clock_hours": 12,
+     "distributions": {
+      "difference_mm": {
+       "max": 53.0,
+       "mean": 25.671,
+       "min": 13.48,
+       "n": 14,
+       "p10": 15.229,
+       "p25": 19.55,
+       "p50": 23.87,
+       "p75": 29.215,
+       "p90": 33.993
+      },
+      "gauge_mm": {
+       "max": 53.0,
+       "mean": 27.35,
+       "min": 20.28,
+       "n": 14,
+       "p10": 20.521,
+       "p25": 21.675,
+       "p50": 23.92,
+       "p75": 30.817,
+       "p90": 34.504
+      },
+      "grid_max_3h_mm": {
+       "max": 6.8,
+       "mean": 2.643,
+       "min": 0.0,
+       "n": 14,
+       "p10": 0.45,
+       "p25": 1.775,
+       "p50": 2.5,
+       "p75": 2.775,
+       "p90": 5.6
+      },
+      "grid_mm": {
+       "max": 6.8,
+       "mean": 1.679,
+       "min": 0.0,
+       "n": 14,
+       "p10": 0.0,
+       "p25": 0.1,
+       "p50": 0.65,
+       "p75": 2.375,
+       "p90": 5.6
+      },
+      "ratio": {
+       "max": 0.3353,
+       "mean": 0.0763,
+       "min": 0.0,
+       "n": 14,
+       "p10": 0.0,
+       "p25": 0.003,
+       "p50": 0.0225,
+       "p75": 0.0953,
+       "p90": 0.2657
+      }
+     },
+     "event_days": 8,
+     "gauges": 11,
+     "grid_at_or_above_threshold": {
+      "k": 0,
+      "share": 0.0
+     },
+     "grid_below_low": {
+      "k": 12,
+      "share": 0.8571
+     },
+     "grid_below_low_all_3h": {
+      "k": 12,
+      "share": 0.8571
+     },
+     "n": 14
+    },
+    "30.0": {
+     "clock_hours": 4,
+     "distributions": {
+      "difference_mm": {
+       "max": 53.0,
+       "mean": 36.957,
+       "min": 28.96,
+       "n": 4,
+       "p10": 29.359,
+       "p25": 29.957,
+       "p50": 32.935,
+       "p75": 39.935,
+       "p90": 47.774
+      },
+      "gauge_mm": {
+       "max": 53.0,
+       "mean": 37.932,
+       "min": 31.29,
+       "n": 4,
+       "p10": 31.431,
+       "p25": 31.643,
+       "p50": 33.72,
+       "p75": 40.01,
+       "p90": 47.804
+      },
+      "grid_max_3h_mm": {
+       "max": 2.8,
+       "mean": 2.25,
+       "min": 1.5,
+       "n": 4,
+       "p10": 1.65,
+       "p25": 1.875,
+       "p50": 2.35,
+       "p75": 2.725,
+       "p90": 2.77
+      },
+      "grid_mm": {
+       "max": 2.8,
+       "mean": 0.975,
+       "min": 0.0,
+       "n": 4,
+       "p10": 0.03,
+       "p25": 0.075,
+       "p50": 0.55,
+       "p75": 1.45,
+       "p90": 2.26
+      },
+      "ratio": {
+       "max": 0.0882,
+       "mean": 0.0307,
+       "min": 0.0,
+       "n": 4,
+       "p10": 0.0008,
+       "p25": 0.0021,
+       "p50": 0.0174,
+       "p75": 0.046,
+       "p90": 0.0713
+      }
+     },
+     "event_days": 3,
+     "gauges": 4,
+     "grid_at_or_above_threshold": {
+      "k": 0,
+      "share": 0.0
+     },
+     "grid_below_low": {
+      "k": 4,
+      "share": 1.0
+     },
+     "grid_below_low_all_3h": {
+      "k": 4,
+      "share": 1.0
+     },
+     "n": 4
+    }
+   }
+  }
+ },
+ "protocol": {
+  "declared": "2026-12-16",
+  "path": "evidence/rain-gap/protocol.json",
+  "sha256": "4471bc9640dd0c6f7c07c94433d50ec578eea000c6e89d945e2ea523bdc5b2bf",
+  "version": 1
+ },
+ "putney": {
+  "day": "2021-07-12",
+  "gauge": "Putney Heath",
+  "hours": [
+   {
+    "gauge_mm": 31.29,
+    "grid_max_3h_mm": 2.0,
+    "grid_mm": 1.0,
+    "hour_end": "2021-07-12T16:00:00Z",
+    "status": "G"
+   }
+  ],
+  "rank_among_headline_events": {
+   "hour_end": "2021-07-12T16:00:00Z",
+   "ratio": 0.032,
+   "share_of_events_with_ratio_at_or_below": 0.5714
+  }
+ },
+ "sensitivity": {
+  "quality": {
+   "headline": {
+    "event_days": 15,
+    "gauges": 15,
+    "grid_low_mm": 5.0,
+    "interval": [
+     0.7647,
+     1.0
+    ],
+    "interval_level": 0.95,
+    "k": 24,
+    "model": "ifs9",
+    "n": 26,
+    "share": 0.9231,
+    "threshold_mm": 20.0
+   },
+   "ifs9": {
+    "contingency": {
+     "10.0": {
+      "both": 0,
+      "false_alarm_ratio": 1.0,
+      "frequency_bias": 0.1373,
+      "gauge_only": 255,
+      "grid_only": 35,
+      "hit_rate": 0.0,
+      "neither": 1364556
+     },
+     "20.0": {
+      "both": 0,
+      "false_alarm_ratio": null,
+      "frequency_bias": 0.0,
+      "gauge_only": 26,
+      "grid_only": 0,
+      "hit_rate": 0.0,
+      "neither": 1364820
+     },
+     "30.0": {
+      "both": 0,
+      "false_alarm_ratio": null,
+      "frequency_bias": 0.0,
+      "gauge_only": 12,
+      "grid_only": 0,
+      "hit_rate": 0.0,
+      "neither": 1364834
+     }
+    },
+    "gauge_hours": 1364846,
+    "reverse": {
+     "10.0": {
+      "gauge_below_mirror": {
+       "k": 35,
+       "share": 1.0
+      },
+      "gauge_dry": {
+       "k": 7,
+       "share": 0.2
+      },
+      "gauge_near_dry": {
+       "k": 22,
+       "share": 0.6286
+      },
+      "n": 35
+     },
+     "20.0": {
+      "gauge_below_mirror": {
+       "k": 0,
+       "share": null
+      },
+      "gauge_dry": {
+       "k": 0,
+       "share": null
+      },
+      "gauge_near_dry": {
+       "k": 0,
+       "share": null
+      },
+      "n": 0
+     },
+     "5.0": {
+      "gauge_below_mirror": {
+       "k": 765,
+       "share": 0.8434
+      },
+      "gauge_dry": {
+       "k": 212,
+       "share": 0.2337
+      },
+      "gauge_near_dry": {
+       "k": 451,
+       "share": 0.4972
+      },
+      "n": 907
+     }
+    },
+    "thresholds": {
+     "10.0": {
+      "clock_hours": 129,
+      "distributions": {
+       "difference_mm": {
+        "max": 66.0,
+        "mean": 13.164,
+        "min": 2.73,
+        "n": 255,
+        "p10": 7.7,
+        "p25": 9.7,
+        "p50": 11.19,
+        "p75": 14.025,
+        "p90": 18.22
+       },
+       "gauge_mm": {
+        "max": 67.5,
+        "mean": 14.756,
+        "min": 10.0,
+        "n": 255,
+        "p10": 10.2,
+        "p25": 10.97,
+        "p50": 12.4,
+        "p75": 15.24,
+        "p90": 19.928
+       },
+       "grid_max_3h_mm": {
+        "max": 9.1,
+        "mean": 2.448,
+        "min": 0.0,
+        "n": 255,
+        "p10": 0.1,
+        "p25": 0.45,
+        "p50": 2.1,
+        "p75": 3.65,
+        "p90": 5.9
+       },
+       "grid_mm": {
+        "max": 9.1,
+        "mean": 1.591,
+        "min": 0.0,
+        "n": 255,
+        "p10": 0.0,
+        "p25": 0.1,
+        "p50": 0.8,
+        "p75": 2.4,
+        "p90": 4.96
+       },
+       "ratio": {
+        "max": 0.7612,
+        "mean": 0.1226,
+        "min": 0.0,
+        "n": 255,
+        "p10": 0.0,
+        "p25": 0.0091,
+        "p50": 0.0566,
+        "p75": 0.183,
+        "p90": 0.3403
+       }
+      },
+      "event_days": 81,
+      "gauges": 33,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 229,
+       "share": 0.898
+      },
+      "grid_below_low_all_3h": {
+       "k": 213,
+       "share": 0.8353
+      },
+      "n": 255
+     },
+     "20.0": {
+      "clock_hours": 20,
+      "distributions": {
+       "difference_mm": {
+        "max": 66.0,
+        "mean": 31.534,
+        "min": 13.48,
+        "n": 26,
+        "p10": 18.685,
+        "p25": 22.63,
+        "p50": 28.88,
+        "p75": 38.33,
+        "p90": 49.01
+       },
+       "gauge_mm": {
+        "max": 67.5,
+        "mean": 32.515,
+        "min": 20.28,
+        "n": 26,
+        "p10": 20.82,
+        "p25": 22.88,
+        "p50": 29.1,
+        "p75": 38.35,
+        "p90": 49.01
+       },
+       "grid_max_3h_mm": {
+        "max": 6.8,
+        "mean": 1.535,
+        "min": 0.0,
+        "n": 26,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 1.15,
+        "p75": 2.5,
+        "p90": 2.8
+       },
+       "grid_mm": {
+        "max": 6.8,
+        "mean": 0.981,
+        "min": 0.0,
+        "n": 26,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.1,
+        "p75": 1.0,
+        "p90": 2.65
+       },
+       "ratio": {
+        "max": 0.3353,
+        "mean": 0.0425,
+        "min": 0.0,
+        "n": 26,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0039,
+        "p75": 0.0295,
+        "p90": 0.1073
+       }
+      },
+      "event_days": 15,
+      "gauges": 15,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 24,
+       "share": 0.9231
+      },
+      "grid_below_low_all_3h": {
+       "k": 24,
+       "share": 0.9231
+      },
+      "n": 26
+     },
+     "30.0": {
+      "clock_hours": 12,
+      "distributions": {
+       "difference_mm": {
+        "max": 66.0,
+        "mean": 42.23,
+        "min": 28.96,
+        "n": 12,
+        "p10": 30.301,
+        "p25": 34.285,
+        "p50": 40.37,
+        "p75": 47.015,
+        "p90": 56.402
+       },
+       "gauge_mm": {
+        "max": 67.5,
+        "mean": 42.713,
+        "min": 30.6,
+        "n": 12,
+        "p10": 31.337,
+        "p25": 34.64,
+        "p50": 40.37,
+        "p75": 47.015,
+        "p90": 56.402
+       },
+       "grid_max_3h_mm": {
+        "max": 2.8,
+        "mean": 0.967,
+        "min": 0.0,
+        "n": 12,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.5,
+        "p75": 1.625,
+        "p90": 2.63
+       },
+       "grid_mm": {
+        "max": 2.8,
+        "mean": 0.483,
+        "min": 0.0,
+        "n": 12,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.05,
+        "p75": 0.4,
+        "p90": 1.45
+       },
+       "ratio": {
+        "max": 0.0882,
+        "mean": 0.013,
+        "min": 0.0,
+        "n": 12,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0014,
+        "p75": 0.0105,
+        "p90": 0.031
+       }
+      },
+      "event_days": 10,
+      "gauges": 7,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 12,
+       "share": 1.0
+      },
+      "grid_below_low_all_3h": {
+       "k": 12,
+       "share": 1.0
+      },
+      "n": 12
+     }
+    }
+   }
+  },
+  "timing": {
+   "10.0": {
+    "k": 159,
+    "share": 0.8196
+   },
+   "20.0": {
+    "k": 12,
+    "share": 0.8571
+   },
+   "30.0": {
+    "k": 4,
+    "share": 1.0
+   }
+  },
+  "ukv2": {
+   "first_hour_end": "2022-03-01T01:00:00Z",
+   "headline": {
+    "ifs9": {
+     "event_days": 4,
+     "gauges": 6,
+     "grid_low_mm": 5.0,
+     "interval": [
+      1.0,
+      1.0
+     ],
+     "interval_level": 0.95,
+     "k": 6,
+     "model": "ifs9",
+     "n": 6,
+     "share": 1.0,
+     "threshold_mm": 20.0
+    },
+    "ukv2": {
+     "event_days": 4,
+     "gauges": 6,
+     "grid_low_mm": 5.0,
+     "interval": [
+      0.2,
+      0.8
+     ],
+     "interval_level": 0.95,
+     "k": 3,
+     "model": "ukv2",
+     "n": 6,
+     "share": 0.5,
+     "threshold_mm": 20.0
+    }
+   },
+   "ifs9": {
+    "contingency": {
+     "10.0": {
+      "both": 0,
+      "false_alarm_ratio": 1.0,
+      "frequency_bias": 0.1933,
+      "gauge_only": 119,
+      "grid_only": 23,
+      "hit_rate": 0.0,
+      "neither": 751992
+     },
+     "20.0": {
+      "both": 0,
+      "false_alarm_ratio": null,
+      "frequency_bias": 0.0,
+      "gauge_only": 6,
+      "grid_only": 0,
+      "hit_rate": 0.0,
+      "neither": 752128
+     },
+     "30.0": {
+      "both": 0,
+      "false_alarm_ratio": null,
+      "frequency_bias": 0.0,
+      "gauge_only": 1,
+      "grid_only": 0,
+      "hit_rate": 0.0,
+      "neither": 752133
+     }
+    },
+    "gauge_hours": 752134,
+    "reverse": {
+     "10.0": {
+      "gauge_below_mirror": {
+       "k": 23,
+       "share": 1.0
+      },
+      "gauge_dry": {
+       "k": 5,
+       "share": 0.2174
+      },
+      "gauge_near_dry": {
+       "k": 15,
+       "share": 0.6522
+      },
+      "n": 23
+     },
+     "20.0": {
+      "gauge_below_mirror": {
+       "k": 0,
+       "share": null
+      },
+      "gauge_dry": {
+       "k": 0,
+       "share": null
+      },
+      "gauge_near_dry": {
+       "k": 0,
+       "share": null
+      },
+      "n": 0
+     },
+     "5.0": {
+      "gauge_below_mirror": {
+       "k": 461,
+       "share": 0.9039
+      },
+      "gauge_dry": {
+       "k": 119,
+       "share": 0.2333
+      },
+      "gauge_near_dry": {
+       "k": 274,
+       "share": 0.5373
+      },
+      "n": 510
+     }
+    },
+    "thresholds": {
+     "10.0": {
+      "clock_hours": 71,
+      "distributions": {
+       "difference_mm": {
+        "max": 53.0,
+        "mean": 12.259,
+        "min": 4.0,
+        "n": 119,
+        "p10": 8.132,
+        "p25": 9.7,
+        "p50": 11.12,
+        "p75": 13.96,
+        "p90": 16.5
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 13.42,
+        "min": 10.0,
+        "n": 119,
+        "p10": 10.172,
+        "p25": 10.725,
+        "p50": 12.0,
+        "p75": 14.845,
+        "p90": 17.802
+       },
+       "grid_max_3h_mm": {
+        "max": 7.3,
+        "mean": 1.96,
+        "min": 0.0,
+        "n": 119,
+        "p10": 0.1,
+        "p25": 0.5,
+        "p50": 1.7,
+        "p75": 2.8,
+        "p90": 3.86
+       },
+       "grid_mm": {
+        "max": 6.4,
+        "mean": 1.161,
+        "min": 0.0,
+        "n": 119,
+        "p10": 0.0,
+        "p25": 0.1,
+        "p50": 0.7,
+        "p75": 2.0,
+        "p90": 2.6
+       },
+       "ratio": {
+        "max": 0.6154,
+        "mean": 0.0959,
+        "min": 0.0,
+        "n": 119,
+        "p10": 0.0,
+        "p25": 0.0089,
+        "p50": 0.05,
+        "p75": 0.1413,
+        "p90": 0.2381
+       }
+      },
+      "event_days": 50,
+      "gauges": 28,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 115,
+       "share": 0.9664
+      },
+      "grid_below_low_all_3h": {
+       "k": 111,
+       "share": 0.9328
+      },
+      "n": 119
+     },
+     "20.0": {
+      "clock_hours": 6,
+      "distributions": {
+       "difference_mm": {
+        "max": 53.0,
+        "mean": 27.692,
+        "min": 18.47,
+        "n": 6,
+        "p10": 19.985,
+        "p25": 21.76,
+        "p50": 23.69,
+        "p75": 25.56,
+        "p90": 39.4
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 28.242,
+        "min": 20.47,
+        "n": 6,
+        "p10": 21.485,
+        "p25": 22.585,
+        "p50": 23.84,
+        "p75": 25.56,
+        "p90": 39.4
+       },
+       "grid_max_3h_mm": {
+        "max": 2.8,
+        "mean": 1.367,
+        "min": 0.0,
+        "n": 6,
+        "p10": 0.0,
+        "p25": 0.375,
+        "p50": 1.6,
+        "p75": 2.075,
+        "p90": 2.5
+       },
+       "grid_mm": {
+        "max": 2.0,
+        "mean": 0.55,
+        "min": 0.0,
+        "n": 6,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.15,
+        "p75": 0.825,
+        "p90": 1.5
+       },
+       "ratio": {
+        "max": 0.0977,
+        "mean": 0.0259,
+        "min": 0.0,
+        "n": 6,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0066,
+        "p75": 0.0366,
+        "p90": 0.0711
+       }
+      },
+      "event_days": 4,
+      "gauges": 6,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 6,
+       "share": 1.0
+      },
+      "grid_below_low_all_3h": {
+       "k": 6,
+       "share": 1.0
+      },
+      "n": 6
+     },
+     "30.0": {
+      "clock_hours": 1,
+      "distributions": {
+       "difference_mm": {
+        "max": 53.0,
+        "mean": 53.0,
+        "min": 53.0,
+        "n": 1,
+        "p10": 53.0,
+        "p25": 53.0,
+        "p50": 53.0,
+        "p75": 53.0,
+        "p90": 53.0
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 53.0,
+        "min": 53.0,
+        "n": 1,
+        "p10": 53.0,
+        "p25": 53.0,
+        "p50": 53.0,
+        "p75": 53.0,
+        "p90": 53.0
+       },
+       "grid_max_3h_mm": {
+        "max": 1.5,
+        "mean": 1.5,
+        "min": 1.5,
+        "n": 1,
+        "p10": 1.5,
+        "p25": 1.5,
+        "p50": 1.5,
+        "p75": 1.5,
+        "p90": 1.5
+       },
+       "grid_mm": {
+        "max": 0.0,
+        "mean": 0.0,
+        "min": 0.0,
+        "n": 1,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 0.0
+       },
+       "ratio": {
+        "max": 0.0,
+        "mean": 0.0,
+        "min": 0.0,
+        "n": 1,
+        "p10": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 0.0,
+        "p90": 0.0
+       }
+      },
+      "event_days": 1,
+      "gauges": 1,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 1,
+       "share": 1.0
+      },
+      "grid_below_low_all_3h": {
+       "k": 1,
+       "share": 1.0
+      },
+      "n": 1
+     }
+    }
+   },
+   "ukv2": {
+    "contingency": {
+     "10.0": {
+      "both": 16,
+      "false_alarm_ratio": 0.7895,
+      "frequency_bias": 0.6387,
+      "gauge_only": 103,
+      "grid_only": 60,
+      "hit_rate": 0.1345,
+      "neither": 751955
+     },
+     "20.0": {
+      "both": 0,
+      "false_alarm_ratio": 1.0,
+      "frequency_bias": 0.8333,
+      "gauge_only": 6,
+      "grid_only": 5,
+      "hit_rate": 0.0,
+      "neither": 752123
+     },
+     "30.0": {
+      "both": 0,
+      "false_alarm_ratio": null,
+      "frequency_bias": 0.0,
+      "gauge_only": 1,
+      "grid_only": 0,
+      "hit_rate": 0.0,
+      "neither": 752133
+     }
+    },
+    "gauge_hours": 752134,
+    "reverse": {
+     "10.0": {
+      "gauge_below_mirror": {
+       "k": 45,
+       "share": 0.5921
+      },
+      "gauge_dry": {
+       "k": 15,
+       "share": 0.1974
+      },
+      "gauge_near_dry": {
+       "k": 20,
+       "share": 0.2632
+      },
+      "n": 76
+     },
+     "20.0": {
+      "gauge_below_mirror": {
+       "k": 4,
+       "share": 0.8
+      },
+      "gauge_dry": {
+       "k": 1,
+       "share": 0.2
+      },
+      "gauge_near_dry": {
+       "k": 1,
+       "share": 0.2
+      },
+      "n": 5
+     },
+     "5.0": {
+      "gauge_below_mirror": {
+       "k": 535,
+       "share": 0.6178
+      },
+      "gauge_dry": {
+       "k": 89,
+       "share": 0.1028
+      },
+      "gauge_near_dry": {
+       "k": 139,
+       "share": 0.1605
+      },
+      "n": 866
+     }
+    },
+    "thresholds": {
+     "10.0": {
+      "clock_hours": 71,
+      "distributions": {
+       "difference_mm": {
+        "max": 43.0,
+        "mean": 7.841,
+        "min": -13.99,
+        "n": 119,
+        "p10": 2.766,
+        "p25": 4.93,
+        "p50": 7.47,
+        "p75": 10.45,
+        "p90": 13.114
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 13.42,
+        "min": 10.0,
+        "n": 119,
+        "p10": 10.172,
+        "p25": 10.725,
+        "p50": 12.0,
+        "p75": 14.845,
+        "p90": 17.802
+       },
+       "grid_max_3h_mm": {
+        "max": 29.0,
+        "mean": 6.43,
+        "min": 0.0,
+        "n": 119,
+        "p10": 0.8,
+        "p25": 3.1,
+        "p50": 5.6,
+        "p75": 9.05,
+        "p90": 12.26
+       },
+       "grid_mm": {
+        "max": 29.0,
+        "mean": 5.58,
+        "min": 0.0,
+        "n": 119,
+        "p10": 0.2,
+        "p25": 1.85,
+        "p50": 4.9,
+        "p75": 8.4,
+        "p90": 10.76
+       },
+       "ratio": {
+        "max": 1.932,
+        "mean": 0.4237,
+        "min": 0.0,
+        "n": 119,
+        "p10": 0.0168,
+        "p25": 0.1602,
+        "p50": 0.3996,
+        "p75": 0.61,
+        "p90": 0.7572
+       }
+      },
+      "event_days": 50,
+      "gauges": 28,
+      "grid_at_or_above_threshold": {
+       "k": 16,
+       "share": 0.1345
+      },
+      "grid_below_low": {
+       "k": 60,
+       "share": 0.5042
+      },
+      "grid_below_low_all_3h": {
+       "k": 53,
+       "share": 0.4454
+      },
+      "n": 119
+     },
+     "20.0": {
+      "clock_hours": 6,
+      "distributions": {
+       "difference_mm": {
+        "max": 43.0,
+        "mean": 20.458,
+        "min": 5.4,
+        "n": 6,
+        "p10": 8.9,
+        "p25": 13.842,
+        "p50": 18.555,
+        "p75": 23.365,
+        "p90": 33.92
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 28.242,
+        "min": 20.47,
+        "n": 6,
+        "p10": 21.485,
+        "p25": 22.585,
+        "p50": 23.84,
+        "p75": 25.56,
+        "p90": 39.4
+       },
+       "grid_max_3h_mm": {
+        "max": 17.1,
+        "mean": 11.283,
+        "min": 3.5,
+        "n": 6,
+        "p10": 6.75,
+        "p25": 10.4,
+        "p50": 11.85,
+        "p75": 13.075,
+        "p90": 15.25
+       },
+       "grid_mm": {
+        "max": 17.1,
+        "mean": 7.783,
+        "min": 0.0,
+        "n": 6,
+        "p10": 1.15,
+        "p25": 2.7,
+        "p50": 6.95,
+        "p75": 12.55,
+        "p90": 15.25
+       },
+       "ratio": {
+        "max": 0.76,
+        "mean": 0.2919,
+        "min": 0.0,
+        "n": 6,
+        "p10": 0.0562,
+        "p25": 0.127,
+        "p50": 0.1797,
+        "p75": 0.4367,
+        "p90": 0.6397
+       }
+      },
+      "event_days": 4,
+      "gauges": 6,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 3,
+       "share": 0.5
+      },
+      "grid_below_low_all_3h": {
+       "k": 1,
+       "share": 0.1667
+      },
+      "n": 6
+     },
+     "30.0": {
+      "clock_hours": 1,
+      "distributions": {
+       "difference_mm": {
+        "max": 43.0,
+        "mean": 43.0,
+        "min": 43.0,
+        "n": 1,
+        "p10": 43.0,
+        "p25": 43.0,
+        "p50": 43.0,
+        "p75": 43.0,
+        "p90": 43.0
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 53.0,
+        "min": 53.0,
+        "n": 1,
+        "p10": 53.0,
+        "p25": 53.0,
+        "p50": 53.0,
+        "p75": 53.0,
+        "p90": 53.0
+       },
+       "grid_max_3h_mm": {
+        "max": 10.0,
+        "mean": 10.0,
+        "min": 10.0,
+        "n": 1,
+        "p10": 10.0,
+        "p25": 10.0,
+        "p50": 10.0,
+        "p75": 10.0,
+        "p90": 10.0
+       },
+       "grid_mm": {
+        "max": 10.0,
+        "mean": 10.0,
+        "min": 10.0,
+        "n": 1,
+        "p10": 10.0,
+        "p25": 10.0,
+        "p50": 10.0,
+        "p75": 10.0,
+        "p90": 10.0
+       },
+       "ratio": {
+        "max": 0.1887,
+        "mean": 0.1887,
+        "min": 0.1887,
+        "n": 1,
+        "p10": 0.1887,
+        "p25": 0.1887,
+        "p50": 0.1887,
+        "p75": 0.1887,
+        "p90": 0.1887
+       }
+      },
+      "event_days": 1,
+      "gauges": 1,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low_all_3h": {
+       "k": 0,
+       "share": 0.0
+      },
+      "n": 1
+     }
+    }
+   }
+  },
+  "without-2021-07-12": {
+   "excluded_days": [
+    "2021-07-12"
+   ],
+   "headline": {
+    "event_days": 7,
+    "gauges": 10,
+    "grid_low_mm": 5.0,
+    "interval": [
+     0.5,
+     1.0
+    ],
+    "interval_level": 0.95,
+    "k": 10,
+    "model": "ifs9",
+    "n": 12,
+    "share": 0.8333,
+    "threshold_mm": 20.0
+   },
+   "ifs9": {
+    "gauge_hours": 1028909,
+    "thresholds": {
+     "10.0": {
+      "clock_hours": 104,
+      "distributions": {
+       "difference_mm": {
+        "max": 53.0,
+        "mean": 11.763,
+        "min": 2.73,
+        "n": 189,
+        "p10": 7.38,
+        "p25": 9.51,
+        "p50": 10.89,
+        "p75": 13.03,
+        "p90": 16.304
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 13.549,
+        "min": 10.0,
+        "n": 189,
+        "p10": 10.172,
+        "p25": 10.9,
+        "p50": 12.15,
+        "p75": 14.73,
+        "p90": 18.096
+       },
+       "grid_max_3h_mm": {
+        "max": 9.1,
+        "mean": 2.62,
+        "min": 0.0,
+        "n": 189,
+        "p10": 0.2,
+        "p25": 0.7,
+        "p50": 2.3,
+        "p75": 3.8,
+        "p90": 6.2
+       },
+       "grid_mm": {
+        "max": 9.1,
+        "mean": 1.786,
+        "min": 0.0,
+        "n": 189,
+        "p10": 0.0,
+        "p25": 0.1,
+        "p50": 0.9,
+        "p75": 2.5,
+        "p90": 5.48
+       },
+       "ratio": {
+        "max": 0.7612,
+        "mean": 0.1393,
+        "min": 0.0,
+        "n": 189,
+        "p10": 0.0,
+        "p25": 0.01,
+        "p50": 0.0752,
+        "p75": 0.2123,
+        "p90": 0.3932
+       }
+      },
+      "event_days": 68,
+      "gauges": 32,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 165,
+       "share": 0.873
+      },
+      "grid_below_low_all_3h": {
+       "k": 154,
+       "share": 0.8148
+      },
+      "n": 189
+     },
+     "20.0": {
+      "clock_hours": 10,
+      "distributions": {
+       "difference_mm": {
+        "max": 53.0,
+        "mean": 25.012,
+        "min": 13.48,
+        "n": 12,
+        "p10": 14.303,
+        "p25": 18.792,
+        "p50": 22.72,
+        "p75": 26.675,
+        "p90": 34.952
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 26.654,
+        "min": 20.28,
+        "n": 12,
+        "p10": 20.487,
+        "p25": 21.21,
+        "p50": 22.92,
+        "p75": 26.7,
+        "p90": 35.052
+       },
+       "grid_max_3h_mm": {
+        "max": 6.8,
+        "mean": 2.683,
+        "min": 0.0,
+        "n": 12,
+        "p10": 0.15,
+        "p25": 1.65,
+        "p50": 2.5,
+        "p75": 2.725,
+        "p90": 6.4
+       },
+       "grid_mm": {
+        "max": 6.8,
+        "mean": 1.642,
+        "min": 0.0,
+        "n": 12,
+        "p10": 0.0,
+        "p25": 0.075,
+        "p50": 0.2,
+        "p75": 2.125,
+        "p90": 6.37
+       },
+       "ratio": {
+        "max": 0.3353,
+        "mean": 0.079,
+        "min": 0.0,
+        "n": 12,
+        "p10": 0.0,
+        "p25": 0.0021,
+        "p50": 0.0087,
+        "p75": 0.1025,
+        "p90": 0.3082
+       }
+      },
+      "event_days": 7,
+      "gauges": 10,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 10,
+       "share": 0.8333
+      },
+      "grid_below_low_all_3h": {
+       "k": 10,
+       "share": 0.8333
+      },
+      "n": 12
+     },
+     "30.0": {
+      "clock_hours": 2,
+      "distributions": {
+       "difference_mm": {
+        "max": 53.0,
+        "mean": 44.29,
+        "min": 35.58,
+        "n": 2,
+        "p10": 37.322,
+        "p25": 39.935,
+        "p50": 44.29,
+        "p75": 48.645,
+        "p90": 51.258
+       },
+       "gauge_mm": {
+        "max": 53.0,
+        "mean": 44.34,
+        "min": 35.68,
+        "n": 2,
+        "p10": 37.412,
+        "p25": 40.01,
+        "p50": 44.34,
+        "p75": 48.67,
+        "p90": 51.268
+       },
+       "grid_max_3h_mm": {
+        "max": 2.7,
+        "mean": 2.1,
+        "min": 1.5,
+        "n": 2,
+        "p10": 1.62,
+        "p25": 1.8,
+        "p50": 2.1,
+        "p75": 2.4,
+        "p90": 2.58
+       },
+       "grid_mm": {
+        "max": 0.1,
+        "mean": 0.05,
+        "min": 0.0,
+        "n": 2,
+        "p10": 0.01,
+        "p25": 0.025,
+        "p50": 0.05,
+        "p75": 0.075,
+        "p90": 0.09
+       },
+       "ratio": {
+        "max": 0.0028,
+        "mean": 0.0014,
+        "min": 0.0,
+        "n": 2,
+        "p10": 0.0003,
+        "p25": 0.0007,
+        "p50": 0.0014,
+        "p75": 0.0021,
+        "p90": 0.0025
+       }
+      },
+      "event_days": 2,
+      "gauges": 2,
+      "grid_at_or_above_threshold": {
+       "k": 0,
+       "share": 0.0
+      },
+      "grid_below_low": {
+       "k": 2,
+       "share": 1.0
+      },
+      "grid_below_low_all_3h": {
+       "k": 2,
+       "share": 1.0
+      },
+      "n": 2
+     }
+    }
+   }
+  }
+ }
+}
