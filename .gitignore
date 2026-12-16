@@ -27,6 +27,10 @@ evidence/replay/*
 !evidence/replay/round-2/
 !evidence/replay/checks/
 
+# Field check: sensor readings, the site's location and downloads stay private
+# (anchored, so tests/fixtures/field_check/ is still committed)
+/field_check/
+
 # Cached Open-Meteo historical archive training data (offline-friendly repeat runs)
 ai/_archive_cache.json
 
