@@ -3,5 +3,15 @@
     "hardware_node_id": "CENTRAL-LDN",
     "gdx_connection": "usb",
     "ads1115_channel": 0,
-    "poll_interval_seconds": 2
+    "poll_interval_seconds": 2,
+    "leaf_node": {
+        "_comment": "Pico W leaf node, see docs/leaf_node.md. An empty address means no leaf. Used by --mode leaf, leaf-bench and auto. address: the leaf's IP address (or climate-leaf.local). node_id: the mesh node it stands in for. dry_depth_cm: depth that still counts as dry. flood_depth_cm: the depth at which this site floods.",
+        "address": "",
+        "node_id": "REGENTS-CANAL",
+        "dry_depth_cm": 0.5,
+        "flood_depth_cm": 10.0,
+        "timeout_seconds": 2.0,
+        "fresh_seconds": 15,
+        "stale_seconds": 60
+    }
 }

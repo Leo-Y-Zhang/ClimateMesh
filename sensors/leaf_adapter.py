@@ -1,0 +1,527 @@
+"""Leaf node adapter: one physical Pico W leaf node over the rest of the mesh.
+
+The leaf (firmware/leaf_node/) measures standing-water depth and rainfall at
+one spot and serves its latest reading as JSON at http://<leaf>/reading. This
+adapter polls it from the hub (the Pi opens no port of its own), checks each
+answer strictly, and turns it into the canonical reading for the node the leaf
+stands in for. Nothing downstream changes: the risk engine, AI, dashboard and
+database see the same reading shape as from every other source.
+
+That node's water level is the larger of
+  (a) the leaf's rain today, through the same ``_water_level_proxy`` the
+      recorded-event replay uses for Environment Agency gauge rain, and
+  (b) the measured depth on the site's own scale (data/sensor_config.json):
+      ``dry_depth_cm`` or less reads as the site's dry baseline, and
+      ``flood_depth_cm`` reads FLOOD_LEVEL_M, where the engine's water score
+      reaches the CRITICAL band.
+The leaf measures nothing else, so the node's other channels come from the
+path the node would use without it (the live API, or the simulation), never
+from a demo scenario's deltas, and the reading is flagged
+``quality_flag="estimated"``, as the Vernier node's is.
+
+Source honesty (the judged invariant):
+  * ``source="hardware"`` only from a real answer: a valid reading the leaf
+    served, measured at most ``fresh_seconds`` ago, with a new sequence number;
+  * when answers stop or fail the checks, the last good reading is re-used for
+    up to ``stale_seconds`` and flagged "stale" (as run.py does after a failed
+    live read), then the node falls back to its normal source flagged
+    "missing" (as the Vernier node does);
+  * a leaf that has never answered never produces ``source="hardware"``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import os
+import re
+import socket
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from config.nodes import NODES_BY_ID
+from sensors.api_adapter import ApiUnavailable, _water_level_proxy
+from sensors.base import MEASUREMENT_FIELDS, SensorAdapter, make_reading, utc_now_iso
+from sensors.simulated_adapter import SimulatedAdapter
+
+logger = logging.getLogger("climate_mesh.sensors.leaf")
+
+DATA = Path(__file__).parent.parent / "data"
+CONFIG_PATH = DATA / "sensor_config.json"
+STATUS_PATH = DATA / "leaf_status.json"     # written for the dashboard; git-ignored
+
+MAX_BODY_BYTES = 4096
+# backend/risk_engine.py's water sub-score reaches 80, the CRITICAL band, at
+# 4.5 m and 100 at 8 m. tests/test_leaf_adapter.py checks both stay true.
+FLOOD_LEVEL_M = 4.5
+MAX_LEVEL_M = 8.0
+# Scenario labels of readings whose values no demo scenario has changed.
+_UNMODIFIED = ("observed", "none", "normal")
+
+
+class LeafError(Exception):
+    """A poll that gave no usable reading. The message says why, in plain words."""
+
+
+# --- Configuration ------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class LeafConfig:
+    address: str                 # "192.168.1.50" or "climate-leaf.local", optionally ":port"
+    node_id: str                 # the mesh node the leaf stands in for
+    dry_depth_cm: float = 0.5    # this depth or less counts as dry (ripples, sensor noise)
+    flood_depth_cm: float = 10.0 # the depth at which this site floods
+    timeout_s: float = 2.0
+    fresh_s: float = 15.0
+    stale_s: float = 60.0
+
+    @property
+    def host(self) -> str:
+        return self.address.rsplit(":", 1)[0]
+
+    @property
+    def port(self) -> int:
+        return int(self.address.rsplit(":", 1)[1]) if ":" in self.address else 80
+
+
+_ADDRESS = re.compile(r"[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?")
+
+
+def _setting(section: dict, key: str, default: float, low: float, high: float) -> float:
+    value = section.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+        raise ValueError(f"{key} must be a number from {low:g} to {high:g}")
+    return float(value)
+
+
+def load_config(path=None) -> tuple[LeafConfig | None, str]:
+    """The leaf's settings from sensor_config.json, or (None, the reason there are none).
+
+    Never raises: a missing or broken section means "no leaf", in the same way
+    the Vernier node's configured id falls back rather than stopping a run.
+    """
+    path = Path(path) if path is not None else CONFIG_PATH
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None, f"{path.name} not found"
+    except (OSError, ValueError):
+        return None, f"{path.name} is not valid JSON"
+    section = raw.get("leaf_node") if isinstance(raw, dict) else None
+    if not isinstance(section, dict):
+        return None, "no leaf_node section"
+    address = section.get("address")
+    if address is None or address == "":
+        return None, "no leaf address set (leaf_node.address)"
+    try:
+        if not isinstance(address, str) or not _ADDRESS.fullmatch(address):
+            raise ValueError("address must be an IP address or a name, with an optional :port")
+        if ":" in address and not 1 <= int(address.rsplit(":", 1)[1]) <= 65535:
+            raise ValueError("address port must be 1 to 65535")
+        node_id = section.get("node_id")
+        if not isinstance(node_id, str) or node_id not in NODES_BY_ID:
+            raise ValueError(f"node_id {node_id!r} is not a node in config/nodes.py")
+        dry = _setting(section, "dry_depth_cm", 0.5, 0, 500)
+        flood = _setting(section, "flood_depth_cm", 10.0, 0.1, 500)
+        if flood <= dry:
+            raise ValueError("flood_depth_cm must be more than dry_depth_cm")
+        timeout = _setting(section, "timeout_seconds", 2.0, 0.2, 10)
+        fresh = _setting(section, "fresh_seconds", 15.0, 2, 600)
+        stale = _setting(section, "stale_seconds", 60.0, 2, 3600)
+        if stale < fresh:
+            raise ValueError("stale_seconds must be at least fresh_seconds")
+    except ValueError as error:
+        return None, f"leaf_node: {error}"
+    return LeafConfig(address, node_id, dry, flood, timeout, fresh, stale), "ok"
+
+
+# --- Talking to the leaf ---------------------------------------------------------
+
+def fetch(host: str, port: int, timeout_s: float, limit: int = MAX_BODY_BYTES) -> bytes:
+    """GET /reading from the leaf and return the body, or raise LeafError.
+
+    The whole exchange has one deadline, so a leaf that answers a byte at a
+    time cannot hold the engine up, and anything bigger than ``limit`` is
+    refused before it is parsed.
+    """
+    deadline = time.monotonic() + timeout_s
+    request = (f"GET /reading HTTP/1.0\r\nHost: {host}\r\nAccept: application/json\r\n"
+               "Connection: close\r\n\r\n").encode("ascii")
+    data = b""
+    try:
+        with socket.create_connection((host, port), timeout=timeout_s) as sock:
+            sock.sendall(request)
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise LeafError(f"no complete answer within {timeout_s:g} s")
+                sock.settimeout(left)
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+                if len(data) > limit + 1024:          # 1 KiB allowed for the headers
+                    raise LeafError(f"answer larger than {limit} bytes")
+    except TimeoutError:
+        raise LeafError(f"no complete answer within {timeout_s:g} s") from None
+    except OSError as error:
+        raise LeafError(f"could not reach the leaf at {host}:{port} "
+                        f"({error.strerror or error})") from None
+    return _http_body(data, limit)
+
+
+def _http_body(data: bytes, limit: int) -> bytes:
+    head, separator, body = data.partition(b"\r\n\r\n")
+    status = head.split(b"\r\n", 1)[0].split()
+    if not separator or len(status) < 2 or not status[0].startswith(b"HTTP/"):
+        raise LeafError("not an HTTP answer")
+    if status[1] != b"200":
+        raise LeafError(f"HTTP {status[1].decode('ascii', 'replace')}")
+    headers = {}
+    for line in head.split(b"\r\n")[1:]:
+        name, _, value = line.partition(b":")
+        headers[name.strip().lower()] = value.strip()
+    if headers.get(b"content-type", b"").split(b";")[0].strip() != b"application/json":
+        raise LeafError("answer is not JSON (wrong Content-Type)")
+    if b"transfer-encoding" in headers:
+        raise LeafError("chunked answers are not accepted")
+    if len(body) > limit:
+        raise LeafError(f"answer larger than {limit} bytes")
+    length = headers.get(b"content-length")
+    if length is not None and length != str(len(body)).encode():
+        raise LeafError("answer cut short (Content-Length does not match)")
+    return body
+
+
+# --- Checking an answer ------------------------------------------------------------
+
+_FIELDS = {"schema", "board", "boot_id", "seq", "uptime_s", "age_s", "distance_cm", "depth_cm",
+           "dry_distance_cm", "tips_total", "mm_per_tip", "rain_60min_mm", "rain_today_mm",
+           "rain_day", "health"}
+_HEALTH = {"distance", "pings_valid", "pings", "rain_switch", "bounces_ignored", "clock",
+           "wifi_rssi"}
+_DISTANCE_STATUSES = ("ok", "no_signal", "no_echo", "too_close", "too_far")
+
+
+def _no_duplicates(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise LeafError(f"field {key!r} appears twice")
+        fields[key] = value
+    return fields
+
+
+def _not_a_number(name):
+    raise ValueError(f"{name} is not a number")
+
+
+def _exact_fields(obj: dict, expected: set, prefix: str) -> None:
+    missing, extra = sorted(expected - obj.keys()), sorted(obj.keys() - expected)
+    if missing:
+        raise LeafError(f"missing field {prefix}{missing[0]}")
+    if extra:
+        raise LeafError(f"unexpected field {prefix}{extra[0]}")
+
+
+def _whole(obj, key, low, high, prefix=""):
+    value = obj[key]
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise LeafError(f"{prefix}{key} must be a whole number from {low} to {high}")
+    return value
+
+
+def _number(obj, key, low, high, prefix="", nullable=False):
+    value = obj[key]
+    if value is None and nullable:
+        return None
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or (isinstance(value, float) and not math.isfinite(value))
+            or not low <= value <= high):
+        raise LeafError(f"{prefix}{key} must be a number from {low:g} to {high:g}")
+    return value
+
+
+def _choice(obj, key, choices, prefix=""):
+    if obj[key] not in choices:
+        raise LeafError(f"{prefix}{key} must be one of {', '.join(choices)}")
+
+
+def _day(value) -> None:
+    if isinstance(value, str):
+        if re.fullmatch(r"boot\+[0-9]{1,5}", value):
+            return
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            try:
+                date.fromisoformat(value)
+                return
+            except ValueError:
+                pass
+    raise LeafError("rain_day must be a date such as 2026-12-15, or boot+N")
+
+
+def parse_payload(body: bytes) -> dict:
+    """Check a leaf's answer strictly and return it, or raise LeafError saying what is wrong.
+
+    Every field must be present, of the right type and inside a physical
+    range; nothing else may be there; and the depth must agree with the
+    distance it was worked out from.
+    """
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError:
+        raise LeafError("answer is not UTF-8 text") from None
+    try:
+        payload = json.loads(text, object_pairs_hook=_no_duplicates,
+                             parse_constant=_not_a_number)
+    except ValueError:
+        raise LeafError("answer is not valid JSON") from None
+    if not isinstance(payload, dict):
+        raise LeafError("answer is not a JSON object")
+    _exact_fields(payload, _FIELDS, "")
+    health = payload["health"]
+    if not isinstance(health, dict):
+        raise LeafError("health is not an object")
+    _exact_fields(health, _HEALTH, "health.")
+
+    _whole(payload, "schema", 1, 1)
+    board = payload["board"]
+    if not (isinstance(board, str) and 0 < len(board) <= 64 and board.isascii()
+            and board.isprintable()):
+        raise LeafError("board must be a short printable name")
+    if not (isinstance(payload["boot_id"], str)
+            and re.fullmatch(r"[0-9a-f]{8}", payload["boot_id"])):
+        raise LeafError("boot_id must be 8 hex digits")
+    _whole(payload, "seq", 1, 2**31 - 1)
+    _whole(payload, "uptime_s", 0, 10 * 365 * 86400)
+    _number(payload, "age_s", 0, 3600)
+    _number(payload, "distance_cm", 0, 1000, nullable=True)
+    _number(payload, "depth_cm", 0, 1000, nullable=True)
+    _number(payload, "dry_distance_cm", 1, 1000)
+    _whole(payload, "tips_total", 0, 10**7)
+    _number(payload, "mm_per_tip", 0.01, 10)
+    _number(payload, "rain_60min_mm", 0, 1000)
+    _number(payload, "rain_today_mm", 0, 5000)
+    _day(payload["rain_day"])
+
+    _choice(health, "distance", _DISTANCE_STATUSES, "health.")
+    pings = _whole(health, "pings", 1, 50, "health.")
+    _whole(health, "pings_valid", 0, pings, "health.")
+    _choice(health, "rain_switch", ("ok", "stuck_closed"), "health.")
+    _whole(health, "bounces_ignored", 0, 10**7, "health.")
+    _choice(health, "clock", ("ntp", "unset"), "health.")
+    if health["wifi_rssi"] is not None:
+        _whole(health, "wifi_rssi", -127, 0, "health.")
+
+    measured = health["distance"] == "ok"
+    for key in ("distance_cm", "depth_cm"):
+        if (payload[key] is None) == measured:
+            raise LeafError(f"{key} must be {'a number' if measured else 'null'} "
+                            f"when health.distance is {health['distance']}")
+    if measured:
+        expected = max(0.0, payload["dry_distance_cm"] - payload["distance_cm"])
+        if abs(payload["depth_cm"] - expected) > 0.2:
+            raise LeafError("depth_cm does not match dry_distance_cm - distance_cm")
+    return payload
+
+
+# --- Water level -----------------------------------------------------------------
+
+def london_today() -> str:
+    return datetime.now(ZoneInfo("Europe/London")).date().isoformat()
+
+
+def depth_level(environment: str, depth_cm: float, config: LeafConfig) -> float:
+    """Measured depth on the site's scale, in the engine's water-level metres.
+
+    ``dry_depth_cm`` or less gives the site's dry baseline (the same baseline
+    the rain proxy starts from); ``flood_depth_cm`` gives FLOOD_LEVEL_M; in
+    between is a straight line, carried on above the flood depth up to
+    MAX_LEVEL_M.
+    """
+    dry = _water_level_proxy(environment, 0.0)
+    fraction = ((depth_cm - config.dry_depth_cm)
+                / (config.flood_depth_cm - config.dry_depth_cm))
+    return min(MAX_LEVEL_M, dry + max(0.0, fraction) * (FLOOD_LEVEL_M - dry))
+
+
+def leaf_water_level(environment: str, payload: dict, config: LeafConfig,
+                     today: str) -> tuple[float, str]:
+    """(water level in metres, "depth" or "rain"): the larger of the two.
+
+    Today's rain counts only when the leaf's day is today in London. A leaf
+    whose clock is not set yet ("boot+N") counts since it started, which is
+    the best figure it has.
+    """
+    day = payload["rain_day"]
+    rain_mm = payload["rain_today_mm"] if day == today or day.startswith("boot+") else 0.0
+    from_rain = _water_level_proxy(environment, rain_mm)
+    if payload["depth_cm"] is None:
+        return from_rain, "rain"
+    from_depth = depth_level(environment, payload["depth_cm"], config)
+    return (from_depth, "depth") if from_depth >= from_rain else (from_rain, "rain")
+
+
+# --- The adapter ---------------------------------------------------------------
+
+class LeafNodeAdapter(SensorAdapter):
+    """The leaf's node from the leaf; every other node from ``base``.
+
+    ``base`` is the adapter the mesh would use without the leaf: the live API
+    (asked at most once a minute), the simulation, or the bench demo. The
+    leaf itself is polled on every read, every two seconds.
+    """
+
+    poll_interval_s = 2.0        # run.py polls this often, whatever the base is
+    API_REFRESH_S = 60.0         # the live API is asked at most this often
+
+    def __init__(self, config: LeafConfig, base: SensorAdapter, *, seed: int = 1234,
+                 fetch_body=None, clock=time.monotonic, status_path: Path | None = None,
+                 today=london_today):
+        self.config = config
+        self.node_id = config.node_id
+        self._environment = NODES_BY_ID[config.node_id]["environment"]
+        self._base = base
+        self._calm = SimulatedAdapter(demo=True, seed=seed)   # the site with no scenario
+        self._sim = SimulatedAdapter(demo=False, seed=seed)   # if the live API never answers
+        self._fetch_body = fetch_body or (
+            lambda: fetch(config.host, config.port, config.timeout_s))
+        self._clock = clock
+        self._today = today
+        self.status_path = Path(status_path) if status_path else STATUS_PATH
+        self._last: dict | None = None   # last accepted reading and when it was measured
+        self._old_boots: list[str] = []
+        self._api_cache: list[dict] | None = None
+        self._api_due = float("-inf")
+        self.last_error: str | None = None
+        self.state = "waiting"           # waiting, live, stale or fallback
+        self.source = getattr(base, "source", "simulation")
+
+    def probe(self) -> bool:
+        """Poll once now. True, and source "hardware", if the leaf gave a fresh reading."""
+        self.state = self._poll()
+        if self.state == "live":
+            self.source = "hardware"
+        return self.state == "live"
+
+    def read_all(self, scenario: str = "none", tick: float = 0.0) -> list[dict]:
+        readings = self._mesh(scenario, tick)
+        index = next(i for i, r in enumerate(readings) if r["node_id"] == self.node_id)
+        self.state = self._poll()
+        if self.state in ("live", "stale"):
+            quality = "estimated" if self.state == "live" else "stale"
+            readings[index] = self._leaf_reading(readings[index], tick, quality)
+        else:
+            # The normal fallback chain, flagged so it is never taken for the leaf.
+            readings[index] = dict(readings[index], quality_flag="missing")
+        self._write_status()
+        return readings
+
+    def cleanup(self) -> None:
+        self._base.cleanup()
+
+    # -- polling --
+
+    def _poll(self) -> str:
+        now = self._clock()
+        try:
+            self._accept(parse_payload(self._fetch_body()), now)
+            error = None
+        except LeafError as problem:
+            error = str(problem)
+        if error != self.last_error and error is not None:
+            logger.warning("Leaf node %s: %s", self.config.address, error)
+        self.last_error = error
+        if self._last is None:
+            return "waiting"
+        age = now - self._last["measured_at"]
+        if age <= self.config.fresh_s:
+            return "live"
+        return "stale" if age <= self.config.stale_s else "fallback"
+
+    def _accept(self, payload: dict, now: float) -> None:
+        """Keep a reading if it is new; refuse one that goes backwards."""
+        boot, seq = payload["boot_id"], payload["seq"]
+        last = self._last["payload"] if self._last else None
+        if last is not None and boot == last["boot_id"]:
+            if seq < last["seq"]:
+                raise LeafError(f"sequence number went back from {last['seq']} to {seq}: "
+                                "an old answer replayed")
+            if seq == last["seq"]:
+                return                    # the same measurement again: nothing new
+        elif boot in self._old_boots:
+            raise LeafError("answer from an earlier start-up of the leaf (replayed or delayed)")
+        elif last is not None:
+            self._old_boots = (self._old_boots + [last["boot_id"]])[-8:]
+        measured_utc = datetime.now(timezone.utc) - timedelta(seconds=payload["age_s"])
+        self._last = {"payload": payload, "measured_at": now - payload["age_s"],
+                      "measured_utc": measured_utc.isoformat()}
+
+    # -- building readings --
+
+    def _mesh(self, scenario: str, tick: float) -> list[dict]:
+        """Readings for the whole mesh from the base, asking a live API once a minute."""
+        if getattr(self._base, "source", None) != "api":
+            return self._base.read_all(scenario, tick)
+        now = self._clock()
+        if now >= self._api_due:
+            self._api_due = now + self.API_REFRESH_S
+            try:
+                self._api_cache = self._base.read_all(scenario, tick)
+            except ApiUnavailable as error:
+                logger.warning("Live API failed (%s); re-using its last readings as stale", error)
+                if self._api_cache is not None:
+                    self._api_cache = [dict(r, quality_flag="stale", timestamp=utc_now_iso())
+                                       for r in self._api_cache]
+        if self._api_cache is None:       # never answered: a labelled simulation fills the map
+            return self._sim.read_all(scenario, tick)
+        return [dict(r) for r in self._api_cache]
+
+    def _leaf_reading(self, base_reading: dict, tick: float, quality: str) -> dict:
+        estimates = base_reading
+        if base_reading["scenario"] not in _UNMODIFIED:
+            # A demo scenario is acting on the simulated mesh. The leaf's site
+            # is real, so its unmeasured channels take the calm baseline.
+            estimates = next(r for r in self._calm.read_all("normal", tick)
+                             if r["node_id"] == self.node_id)
+        level, _ = leaf_water_level(self._environment, self._last["payload"], self.config,
+                                    self._today())
+        channels = {k: estimates[k] for k in MEASUREMENT_FIELDS if k != "water_level"}
+        return make_reading(NODES_BY_ID[self.node_id], water_level=level, source="hardware",
+                            quality_flag=quality, scenario="observed", **channels)
+
+    # -- status for the dashboard --
+
+    def status(self) -> dict:
+        payload = self._last["payload"] if self._last else None
+        level = used = None
+        if payload is not None and self.state in ("live", "stale"):
+            level, used = leaf_water_level(self._environment, payload, self.config, self._today())
+        return {
+            "written_utc": utc_now_iso(),
+            "address": self.config.address,
+            "node_id": self.node_id,
+            "state": self.state,
+            "last_error": self.last_error,
+            "last_reading_utc": self._last["measured_utc"] if self._last else None,
+            "fresh_seconds": self.config.fresh_s,
+            "stale_seconds": self.config.stale_s,
+            "dry_depth_cm": self.config.dry_depth_cm,
+            "flood_depth_cm": self.config.flood_depth_cm,
+            "water_level_m": None if level is None else round(level, 3),
+            "water_from": used,
+            "reading": payload,
+        }
+
+    def _write_status(self) -> None:
+        """Atomically replace the status file. A failure is logged, never raised."""
+        temporary = self.status_path.with_name(self.status_path.name + ".tmp")
+        try:
+            temporary.write_text(json.dumps(self.status()), encoding="utf-8")
+            os.replace(temporary, self.status_path)
+        except OSError as error:
+            logger.warning("Could not write the leaf status file: %s", error)
