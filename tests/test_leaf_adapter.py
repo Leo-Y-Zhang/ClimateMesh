@@ -250,7 +250,9 @@ INVALID = [
                  "not valid JSON", id="nan"),
     pytest.param(b"[1, 2, 3]", "object", id="top-level-list"),
     pytest.param(b"\xff\xfe{}", "UTF-8", id="not-utf8"),
-    pytest.param(b"[" * 2000 + b"]" * 2000, "nested", id="nested-too-deep"),
+    # Deep enough to exhaust the JSON parser's recursion on every supported
+    # Python (3.13 parses 2,000 levels that 3.11 cannot).
+    pytest.param(b"[" * 200_000 + b"]" * 200_000, "nested", id="nested-too-deep"),
 ]
 
 
