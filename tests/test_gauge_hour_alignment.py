@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from scripts import rain_gap
+from sensors.history_adapter import HistoryAdapter
 from simulation import replay
 from simulation.replay_io import read_json
 
@@ -62,6 +63,16 @@ def test_every_complete_putney_hour_matches_the_rain_gap_table():
         j = int((rain_gap.parse_utc(hours[i]) - first) // rain_gap.HOUR)
         assert gauge["status"][j] == "G"
         assert report["hourly_mm"][i] == gauge["mm"][j], hours[i]
+
+
+def test_rain_since_midnight_is_summed_exactly_on_every_python():
+    # The aligned Putney Heath hours reach exactly 5.05 mm by 15:00. A plain float
+    # sum gives 5.050000000000001 on Python 3.11 (water 0.6535... rounds to 0.654)
+    # and 5.05 on 3.12+ (0.653); math.fsum gives 5.05 on every version.
+    report = putney_report()
+    adapter = HistoryAdapter(FLOOD, {"PUTNEY": report["hourly_mm"]})
+    row = next(r for r in adapter.read_hour(15) if r["node_id"] == "PUTNEY")
+    assert row["water_level"] == 0.653
 
 
 def grid_labels_are_utc(fixture):

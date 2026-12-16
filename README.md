@@ -439,8 +439,9 @@ each reading now joins the hour it closes (the rain-gap study's rule, imported).
 Putney Heath's wettest hour is **31.29 mm**, not the 33.24 mm reported before, against
 1.5 mm in the PUTNEY node's grid cell in that same hour. The PUTNEY timeline keeps its
 hours (WARNING 17:00, CRITICAL 19:00) with slightly higher scores. Every replay that
-uses no gauges, including the four locked 2025 weeks, is byte-identical; the change to
-a locked file is declared in
+uses no gauges, including the four locked 2025 weeks, is byte-identical, and every
+replay is byte-identical on Python 3.11 and 3.13 (the rain-since-midnight sum is now
+exactly rounded). The changes to two locked files are declared in
 [round-3.1-amendment.json](evidence/replay/round-3.1-amendment.json) and checked by the
 lock test ([report](docs/replay_report.md#round-31-gauge-hour-alignment)).
 

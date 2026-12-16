@@ -10,11 +10,15 @@ $ python -m pytest -q tests/test_gauge_hour_alignment.py
   E         At index 1 diff: 33.24 != 31.29
   E           AssertionError: 2021-07-12T02:00
   E           assert 0.08 == 0.17
-The fifth test (the flood grid was fetched on GMT) is a premise check on data and passes on both.
+The premise check (the flood grid was fetched on GMT) is a check on data and passes on both.
+Added after the first CI run (see 7), run on Python 3.11 before math.fsum:
+  E       assert 0.654 == 0.653
+  FAILED tests/test_gauge_hour_alignment.py::test_rain_since_midnight_is_summed_exactly_on_every_python
 
-2. Every replay output before and after (python scripts/replay_event.py --all --out out/before|after):
+2. Every replay output before and after (python scripts/replay_event.py --all --out out/before|after;
+   after = both round 3.1 changes, Python 3.11):
 Output  status  sha256 before  sha256 after
-flood-2021-07-12-gauges.json  CHANGED  f76fbc8bd8d96f54f07e1aea4e30940e565f17d4f0894ff7c55218bdb9f5540a  57646976e8014e3113d22e959544f596498505f63383c45ee14bb27018f36714
+flood-2021-07-12-gauges.json  CHANGED  f76fbc8bd8d96f54f07e1aea4e30940e565f17d4f0894ff7c55218bdb9f5540a  87b0589a5efb94a44261943449b0881097f48475ab56769b95c364738a6d045d
 flood-2021-07-12-grid.json  identical  dbfa47045a50dad78a8de5f876e7e79e87de62487f3e699dbfc61e2e3fbd9efa  dbfa47045a50dad78a8de5f876e7e79e87de62487f3e699dbfc61e2e3fbd9efa
 heat-2022-07-19-grid.json  identical  f3679984c6dc8ef8fe20a3933c4031def07f73bf6e00267084eef9e4eabfbd39  f3679984c6dc8ef8fe20a3933c4031def07f73bf6e00267084eef9e4eabfbd39
 holdout-2023-03-06-grid.json.gz  identical  492f07277944006f64ac72a10ca0001425c4c8156b79a8b896a2f1d3575e68e4  492f07277944006f64ac72a10ca0001425c4c8156b79a8b896a2f1d3575e68e4
@@ -52,7 +56,10 @@ Result: 15 identical, 1 changed (the gauges variant). Before-run outputs also eq
 5. The round-3 lock:
   simulation/replay.py at lock commit dd9f2c3: 33b4d7de9c26c549ac7e0412b29ba6ce2e912fd530486d123e620db8c9feaf91 (the lock's pin)
   simulation/replay.py amended:               87d941ba6f3d60022b0a2808d9f967a397eab34429915feddba66c9c6b88c9c4
-  Reversing the six replacements in round-3.1-amendment.json restores the pin (tests/test_round3_lock.py).
+  sensors/history_adapter.py at dd9f2c3: 519495784075b2fa9280b3c304e0509bff4c07c9817f427c99ded8761d18f295 (the lock's pin)
+  sensors/history_adapter.py amended:   b976e7c42e6c0d349877b1998f0ac8b859550f5a8a992992fd8f4ce867b68aad
+  Reversing the replacements in round-3.1-amendment.json (six in replay.py, two in history_adapter.py)
+  restores both pins (tests/test_round3_lock.py).
   Before that reversal was added, the lock test failed:
     E           AssertionError: simulation/replay.py
     E           assert '87d941ba6f3d...66c9c6b88c9c4' == '33b4d7de9c26...20db8c9feaf91'
@@ -62,3 +69,14 @@ Result: 15 identical, 1 changed (the gauges variant). Before-run outputs also eq
   git diff 2078150 -- evidence/replay/as-found round-1 round-2 round-2-lock.json round-3-lock.json: no change (102 files)
   PASS: 16 round-2 replays reproduce the preserved outputs byte for byte (commit 4c1f4b0f999424a41e5f1af65822ab65779e5b4b); 0 extra replay(s) written to out/round-2-check
   PASS: 12 original-code replays reproduce the preserved JSONs byte for byte
+
+7. Python 3.11 and 3.13:
+  The first CI run failed only on Python 3.13: test_replay_offline_and_byte_identical[flood-2021-07-12-gauges],
+  PUTNEY 15:00 water_level committed 0.654, Python 3.13 0.653. The aligned hours make PUTNEY's rain since
+  midnight exactly 5.05 mm there: sum() gives 5.050000000000001 on 3.11 (0.30 + 0.07 x total = 0.6535000000000001
+  -> 0.654) and 5.05 on 3.12+ (compensated summation; 0.6535 -> 0.653). sensors/history_adapter.py now uses
+  math.fsum (exactly rounded on every version). Effect on Python 3.11: that one value, 0.654 -> 0.653; every
+  other value in all 16 outputs unchanged.
+  python scripts/replay_event.py --all, Docker cm-test:3.11 (numpy 2.4.6, scikit-learn 1.9.1) versus
+  python:3.13-slim (Python 3.13.18, numpy 2.5.5, scikit-learn 1.10.0): all 16 outputs byte-identical.
+  calibration_report.py and replay_figures.py after math.fsum: no file changed.
