@@ -63,10 +63,10 @@ score turns critical. It is not the depth in the tub.
 Only the digital twin changes; the leaf and its water stay real. Regent's Canal
 becomes **CRITICAL 100/100**: "Flood risk rising near Regent's Canal (Little
 Venice). Same trend seen across 3 nearby nodes." The alert is now a **flood**
-alert with the flood playbook: check and clear drains, inspect low-lying paths
-and entrances, review the evacuation route. Say: "The same water, but now three
-of its four neighbours see the same trend, so the mesh escalates it instead of
-doubting it."
+alert with the flood playbook: check and clear drains, look for standing water
+on low paths and at the doors, check the way out is clear. Say: "The same
+water, but now three of its four neighbours see the same trend, so the mesh
+escalates it instead of doubting it."
 
 **2:15 to 2:50. Step 3: dry it.** Slide the tub out from under the sensor (or
 empty it). Regent's Canal drops to **SAFE 0/100**, even though the neighbours are
