@@ -1,0 +1,11 @@
+flood-2021-07-12: added pollutants for 48 hours (24 lead-in) and 744 training hours
+heat-2022-07-19: added pollutants for 72 hours (24 lead-in) and 744 training hours
+storm-2022-02-18: added pollutants for 48 hours (24 lead-in) and 744 training hours
+holdout-2023-03-06: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2023-06-05: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2023-09-04: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2023-12-04: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2024-03-04: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2024-06-03: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2024-09-02: added pollutants for 192 hours (24 lead-in) and 744 training hours
+holdout-2024-12-02: added pollutants for 192 hours (24 lead-in) and 744 training hours

@@ -23,14 +23,16 @@ CAPTIONS = {
         "UK record heat, 18–19 July 2022. Recorded hourly Open-Meteo gridded reanalysis "
         "at roughly 9–11 km supplies weather and archived air quality where available. "
         "Grid-cell temperatures cannot establish a street-level or national station record. "
-        "Water level remains a rainfall proxy, and unavailable AQI uses the live adapter's "
-        "labelled estimate. This is a retrospective replay, not a forecast or field validation."),
+        "Water level remains a rainfall proxy. Air quality is the UK Daily Air Quality Index "
+        "computed with Defra's rules from modelled (CAMS) pollutant concentrations. This is a "
+        "retrospective replay, not a forecast or field validation."),
     "storm-2022-02-18": (
         "Storm Eunice, 18 February 2022. Recorded hourly Open-Meteo gridded reanalysis "
         "at roughly 9–11 km supplies wind speed and pressure. The risk engine "
         "scores sustained 10 m wind, not the archived gusts; hourly grid values cannot resolve "
-        "local gust damage. Water level remains a rainfall proxy and unavailable AQI uses "
-        "the live fallback estimate. This is a retrospective replay, not a forecast or field validation."),
+        "local gust damage. Water level remains a rainfall proxy. Air quality is the UK Daily "
+        "Air Quality Index computed with Defra's rules from modelled (CAMS) pollutant "
+        "concentrations. This is a retrospective replay, not a forecast or field validation."),
 }
 
 for event, (start, end, title) in EVENTS.items():

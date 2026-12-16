@@ -28,10 +28,15 @@ PLAYBOOKS: dict[str, list[str]] = {
         "Check on vulnerable students and staff.",
         "Reduce or reschedule outdoor sports and PE.",
     ],
+    # Steps 1 and 2 follow the UK health advice for the Daily Air Quality
+    # Index (gov.uk, "Health advice for the Daily Air Quality Index"); the
+    # alert text quotes the advice for the band actually reached.
     "smog": [
-        "Reduce outdoor activity, especially strenuous exercise.",
-        "Close windows on the road-facing side of the building.",
-        "Notify the site team and any asthmatic / vulnerable individuals.",
+        "Anyone experiencing symptoms should try to reduce their exposure to air "
+        "pollution, especially during strenuous exercise outdoors.",
+        "Adults and children with lung or heart conditions, and older people, should "
+        "adapt physically demanding activities outdoors, especially if symptoms get worse.",
+        "Close windows on the road-facing side of the building and notify the site team.",
     ],
     "storm": [
         "Secure loose outdoor equipment and signage.",

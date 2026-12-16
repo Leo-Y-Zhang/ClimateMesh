@@ -33,7 +33,7 @@ def _reading(node_id, source, quality_flag):
     return {
         "node_id": node_id, "source": source, "quality_flag": quality_flag,
         "is_simulated": source != "hardware",
-        "temperature": 20.0, "humidity": 50.0, "air_quality": 50.0,
+        "temperature": 20.0, "humidity": 50.0, "air_quality": 2.0,
         "water_level": 0.3, "wind_speed": 3.0, "wind_chill": 20.0,
         "heat_index": 20.0, "barometric_pressure": 1010.0, "scenario": "none",
     }

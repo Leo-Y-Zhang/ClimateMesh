@@ -1,0 +1,25 @@
+development  moderate_or_worse  all_sites  round_2           days  60  labelled  12  alert days  42  hits  12  misses   0  false alarms  30  hit rate 1.0  false-alarm ratio 0.7143  false-alarm rate 0.625
+development  moderate_or_worse  all_sites  round_3           days  60  labelled  12  alert days   6  hits   6  misses   6  false alarms   0  hit rate 0.5  false-alarm ratio 0.0  false-alarm rate 0.0
+development  moderate_or_worse  all_sites  model_input_daqi  days  60  labelled  12  alert days  11  hits  11  misses   1  false alarms   0  hit rate 0.9167  false-alarm ratio 0.0  false-alarm rate 0.0
+development  moderate_or_worse  background round_2           days  60  labelled  12  alert days  42  hits  12  misses   0  false alarms  30  hit rate 1.0  false-alarm ratio 0.7143  false-alarm rate 0.625
+development  moderate_or_worse  background round_3           days  60  labelled  12  alert days   6  hits   6  misses   6  false alarms   0  hit rate 0.5  false-alarm ratio 0.0  false-alarm rate 0.0
+development  moderate_or_worse  background model_input_daqi  days  60  labelled  12  alert days  11  hits  11  misses   1  false alarms   0  hit rate 0.9167  false-alarm ratio 0.0  false-alarm rate 0.0
+development  high_or_worse      all_sites  round_2           days  60  labelled   4  alert days  42  hits   4  misses   0  false alarms  38  hit rate 1.0  false-alarm ratio 0.9048  false-alarm rate 0.6786
+development  high_or_worse      all_sites  round_3           days  60  labelled   4  alert days   6  hits   4  misses   0  false alarms   2  hit rate 1.0  false-alarm ratio 0.3333  false-alarm rate 0.0357
+development  high_or_worse      all_sites  model_input_daqi  days  60  labelled   4  alert days   0  hits   0  misses   4  false alarms   0  hit rate 0.0  false-alarm ratio None  false-alarm rate 0.0
+development  high_or_worse      background round_2           days  60  labelled   4  alert days  42  hits   4  misses   0  false alarms  38  hit rate 1.0  false-alarm ratio 0.9048  false-alarm rate 0.6786
+development  high_or_worse      background round_3           days  60  labelled   4  alert days   6  hits   4  misses   0  false alarms   2  hit rate 1.0  false-alarm ratio 0.3333  false-alarm rate 0.0357
+development  high_or_worse      background model_input_daqi  days  60  labelled   4  alert days   0  hits   0  misses   4  false alarms   0  hit rate 0.0  false-alarm ratio None  false-alarm rate 0.0
+test_2025    moderate_or_worse  all_sites  round_2           days  28  labelled   4  alert days  15  hits   4  misses   0  false alarms  11  hit rate 1.0  false-alarm ratio 0.7333  false-alarm rate 0.4583
+test_2025    moderate_or_worse  all_sites  round_3           days  28  labelled   4  alert days   2  hits   1  misses   3  false alarms   1  hit rate 0.25  false-alarm ratio 0.5  false-alarm rate 0.0417
+test_2025    moderate_or_worse  all_sites  model_input_daqi  days  28  labelled   4  alert days   4  hits   3  misses   1  false alarms   1  hit rate 0.75  false-alarm ratio 0.25  false-alarm rate 0.0417
+test_2025    moderate_or_worse  background round_2           days  28  labelled   2  alert days  15  hits   2  misses   0  false alarms  13  hit rate 1.0  false-alarm ratio 0.8667  false-alarm rate 0.5
+test_2025    moderate_or_worse  background round_3           days  28  labelled   2  alert days   2  hits   0  misses   2  false alarms   2  hit rate 0.0  false-alarm ratio 1.0  false-alarm rate 0.0769
+test_2025    moderate_or_worse  background model_input_daqi  days  28  labelled   2  alert days   4  hits   1  misses   1  false alarms   3  hit rate 0.5  false-alarm ratio 0.75  false-alarm rate 0.1154
+test_2025    high_or_worse      all_sites  round_2           days  28  labelled   0  alert days  15  hits   0  misses   0  false alarms  15  hit rate None  false-alarm ratio 1.0  false-alarm rate 0.5357
+test_2025    high_or_worse      all_sites  round_3           days  28  labelled   0  alert days   2  hits   0  misses   0  false alarms   2  hit rate None  false-alarm ratio 1.0  false-alarm rate 0.0714
+test_2025    high_or_worse      all_sites  model_input_daqi  days  28  labelled   0  alert days   0  hits   0  misses   0  false alarms   0  hit rate None  false-alarm ratio None  false-alarm rate 0.0
+test_2025    high_or_worse      background round_2           days  28  labelled   0  alert days  15  hits   0  misses   0  false alarms  15  hit rate None  false-alarm ratio 1.0  false-alarm rate 0.5357
+test_2025    high_or_worse      background round_3           days  28  labelled   0  alert days   2  hits   0  misses   0  false alarms   2  hit rate None  false-alarm ratio 1.0  false-alarm rate 0.0714
+test_2025    high_or_worse      background model_input_daqi  days  28  labelled   0  alert days   0  hits   0  misses   0  false alarms   0  hit rate None  false-alarm ratio None  false-alarm rate 0.0
+Wrote evidence/replay/measured-daqi.json (88 days, 50 site-year files)

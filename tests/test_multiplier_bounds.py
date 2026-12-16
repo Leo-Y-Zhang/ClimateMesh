@@ -39,8 +39,9 @@ def test_no_quiet_node_can_be_pushed_to_an_alert():
 def test_the_ai_multiplier_stays_inside_its_design_ceiling(detector):
     """Over a grid far wider than physically possible, never above 1.5x."""
     rng = np.random.default_rng(20260915)
-    lo = np.array([-50, 0, -50, 0, 0, -60, -60, 850])
-    hi = np.array([120, 100, 600, 15, 80, 120, 120, 1100])
+    # Air quality (third column) is the 1-10 UK index; the grid runs past both ends.
+    lo = np.array([-50, 0, -5, 0, 0, -60, -60, 850])
+    hi = np.array([120, 100, 15, 15, 80, 120, 120, 1100])
     grid = rng.uniform(lo, hi, size=(4000, 8))
     readings = [dict(zip(("temperature", "humidity", "air_quality", "water_level",
                           "wind_speed", "wind_chill", "heat_index",

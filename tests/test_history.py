@@ -4,7 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -12,6 +12,7 @@ import pytest
 from config.nodes import NODES, NODES_BY_ID
 from dashboard.badges import source_label
 from scripts.fetch_history import EVENTS, fetch_event, without_retrieved
+from sensors import daqi
 from sensors.api_adapter import ApiUnavailable, _BASE_WATER, _PRECIP_SENSITIVITY
 from sensors.base import validate_reading
 from sensors.history_adapter import HistoryAdapter
@@ -40,16 +41,36 @@ def test_fixture_integrity(event):
         assert data["provenance"]["gauges"]["licence"] == "Open Government Licence v3.0"
     training = data["training"]
     start = datetime.fromisoformat(data["hours"][0]).replace(tzinfo=ZoneInfo("Europe/London"))
-    for kind in ("weather", "air"):
+    for kind in ("weather", "air", "pollutants"):
         times = training[kind]["hourly"]["time"]
         assert all(datetime.fromisoformat(t).replace(tzinfo=timezone.utc) < start for t in times)
     assert training["window"][1] < data["window"][0]
+    # UK DAQI inputs: a whole preceding day of lead-in, ending exactly on the
+    # stored hours; the European AQI stays for the earlier stages' replays.
+    block = data["pollutants"]
+    assert block["lead_in_hours"] == 24 >= daqi.LEAD_IN_HOURS
+    assert block["hours"][24:] == data["hours"] and len(block["hours"]) == len(data["hours"]) + 24
+    assert set(block["nodes"]) == set(NODES_BY_ID)
+    for arrays in block["nodes"].values():
+        assert set(arrays) == set(daqi.POLLUTANTS)
+        assert all(len(a) == len(block["hours"]) for a in arrays.values())
+    assert all(units == "μg/m³" for units in block["units"].values())
+    air = training["pollutants"]
+    assert air["lead_in_hours"] == 24
+    assert air["hourly"]["time"][24:] == training["weather"]["hourly"]["time"]
+    assert all("european_aqi" in arrays for arrays in data["nodes"].values())
+    for kind in ("pollutants", "pollutant_training"):
+        assert data["provenance"][kind]["licence"] == "CC BY 4.0"
+        assert "Copernicus" in data["provenance"][kind]["attribution"]
 
 
 @pytest.mark.parametrize("event", EVENTS)
 def test_archive_adapter_contract_and_running_total(event):
     data = fixture(event)
     adapter = HistoryAdapter(ROOT / "data" / "history" / f"{event}.json")
+    # Index for each node over the lead-in plus event hours, so position i + 24
+    # is event hour i: the alignment the adapter must reproduce.
+    expected_daqi = {n: daqi.index_series(a) for n, a in data["pollutants"]["nodes"].items()}
     for i in range(len(data["hours"])):
         for reading in adapter.read_hour(i):
             validate_reading(reading)
@@ -64,8 +85,8 @@ def test_archive_adapter_contract_and_running_total(event):
                         if data["hours"][j][:10] == day)
             assert reading["water_level"] == round(
                 _BASE_WATER[node["environment"]] + _PRECIP_SENSITIVITY[node["environment"]] * total, 3)
-            if arrays["european_aqi"][i] is None:
-                assert reading["air_quality"] == 50.0
+            index = expected_daqi[node["node_id"]][i + 24]
+            assert reading["air_quality"] == (index if index is not None else daqi.PLACEHOLDER_INDEX)
     assert source_label("archive") == "Recorded (archive)"
 
 
@@ -193,14 +214,20 @@ def test_archive_roundtrips_database_and_export(monkeypatch, tmp_path):
     assert "recorded" in rows["archive"]["meaning"]
 
 
-def test_null_aqi_and_apparent_temperature_use_live_fallbacks():
+def test_null_aqi_and_apparent_temperature_use_live_fallbacks(tmp_path):
     from simulation.engine import _heat_index, _wind_chill
-    adapter = HistoryAdapter(ROOT / "data" / "history" / "storm-2022-02-18.json")
-    data = adapter.fixture["nodes"][NODES[0]["node_id"]]
-    data["european_aqi"][0] = None
-    data["apparent_temperature"][0] = None
+    from scripts.fetch_history import json_text
+    payload = fixture("storm-2022-02-18")
+    node_id = NODES[0]["node_id"]
+    for values in payload["pollutants"]["nodes"][node_id].values():
+        values[:] = [None] * len(values)           # no concentration at all
+    payload["nodes"][node_id]["apparent_temperature"][0] = None
+    path = tmp_path / "storm.json"
+    path.write_text(json_text(payload))
+    adapter = HistoryAdapter(path)
+    data = adapter.fixture["nodes"][node_id]
     reading = adapter.read_hour(0)[0]
-    assert reading["air_quality"] == 50.0
+    assert reading["air_quality"] == daqi.PLACEHOLDER_INDEX
     assert reading["quality_flag"] == "estimated"
     assert reading["wind_chill"] == round(_wind_chill(data["temperature_2m"][0], data["wind_speed_10m"][0]), 2)
     assert reading["heat_index"] == round(_heat_index(data["temperature_2m"][0], data["relative_humidity_2m"][0]), 2)
@@ -248,3 +275,76 @@ def test_failed_fetch_leaves_existing_fixture_untouched(monkeypatch, tmp_path):
         fetch_history.main()
     assert path.read_bytes() == before
     assert not path.with_suffix(".json.tmp").exists()
+
+
+def _fake_air(stored, *, shift=0):
+    """Offline stand-in for the pollutant requests, echoing the stored EAQI."""
+    from datetime import datetime as dt
+    from scripts import fetch_history
+
+    def get(url, params, timeout):
+        start = dt.fromisoformat(params["start_date"])
+        if params.get("timezone") == "UTC":
+            hours = [(start.replace(hour=0) + timedelta(hours=i)).isoformat(timespec="minutes")
+                     for i in range(24 * 33)]
+            eaqi = dict(zip(stored["training"]["air"]["hourly"]["time"],
+                            stored["training"]["air"]["hourly"]["european_aqi"]))
+            return {"latitude": 51.5, "longitude": -0.1, "hourly": {
+                "time": hours, **{p: [10.0] * len(hours) for p in daqi.POLLUTANTS},
+                "european_aqi": [eaqi.get(h, 0) for h in hours]}}
+        hours = ([(start + timedelta(hours=i)).isoformat(timespec="minutes") for i in range(24)]
+                 + stored["hours"])
+        out = []
+        for node in NODES:
+            eaqi = stored["nodes"][node["node_id"]]["european_aqi"]
+            eaqi = eaqi[shift:] + eaqi[:shift]
+            out.append({"latitude": 51.5, "longitude": -0.1, "hourly_units": {
+                p: "μg/m³" for p in daqi.POLLUTANTS},
+                "hourly": {"time": hours, **{p: [10.0] * len(hours) for p in daqi.POLLUTANTS},
+                           "european_aqi": [0] * 24 + eaqi}})
+        return out
+
+    assert fetch_history.LEAD_IN_HOURS == 24
+    return get
+
+
+def test_add_pollutants_changes_no_existing_key(monkeypatch, tmp_path):
+    from scripts import fetch_history
+    event = "storm-2022-02-18"
+    stored = fixture(event)
+    for key in ("pollutants",):
+        stored.pop(key)
+    stored["training"].pop("pollutants")
+    for kind in ("pollutants", "pollutant_training"):
+        stored["provenance"].pop(kind)
+    path = tmp_path / "data" / "history" / f"{event}.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(fetch_history.json_text(stored))
+    monkeypatch.setattr(fetch_history, "ROOT", tmp_path)
+    monkeypatch.setattr(fetch_history, "_http_get_json", _fake_air(stored))
+    monkeypatch.setattr("sys.argv", ["fetch_history.py", "--add-pollutants", "--event", event])
+    assert fetch_history.main() == 0
+    merged = json.loads(path.read_text())
+    added = merged.pop("pollutants")
+    merged["training"].pop("pollutants")
+    for kind in ("pollutants", "pollutant_training"):
+        merged["provenance"].pop(kind)
+    assert merged == stored
+    assert added["hours"][24:] == stored["hours"]
+
+
+def test_add_pollutants_refuses_hours_that_do_not_line_up(monkeypatch, tmp_path):
+    from scripts import fetch_history
+    event = "storm-2022-02-18"
+    stored = fixture(event)
+    path = tmp_path / "data" / "history" / f"{event}.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(fetch_history.json_text(stored))
+    before = path.read_bytes()
+    monkeypatch.setattr(fetch_history, "ROOT", tmp_path)
+    # Every concentration arrives one hour late: the EAQI check must catch it.
+    monkeypatch.setattr(fetch_history, "_http_get_json", _fake_air(stored, shift=1))
+    monkeypatch.setattr("sys.argv", ["fetch_history.py", "--add-pollutants", "--event", event])
+    with pytest.raises(ValueError, match="not aligned"):
+        fetch_history.main()
+    assert path.read_bytes() == before

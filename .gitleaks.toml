@@ -3,5 +3,5 @@
 useDefault = true
 
 [allowlist]
-description = "SHA-256 digests of source files (the round-2 pre-registration lock), not secrets"
-paths = ['''^evidence/replay/round-2-lock\.json$''']
+description = "SHA-256 digests of source files (the round-2 and round-3 pre-registration locks), not secrets"
+paths = ['''^evidence/replay/round-2-lock\.json$''', '''^evidence/replay/round-3-lock\.json$''']
