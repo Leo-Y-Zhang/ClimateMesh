@@ -9,14 +9,17 @@ write one adapter that returns ``make_reading(...)`` and nothing else changes.
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
+
+from sensors import daqi
 
 # The canonical set of measurement channels carried by every reading.
 MEASUREMENT_FIELDS = (
     "temperature",          # °C
     "humidity",             # % relative humidity
-    "air_quality",          # AQI-like 0-500 scale
+    "air_quality",          # UK Daily Air Quality Index (Defra), whole number 1-10
     "water_level",          # metres
     "wind_speed",           # m/s
     "wind_chill",           # °C apparent
@@ -38,6 +41,21 @@ VALID_QUALITY_FLAGS = ("ok", "estimated", "stale", "missing")
 def utc_now_iso() -> str:
     """Return an ISO-8601 UTC timestamp (timezone-aware)."""
     return datetime.now(timezone.utc).isoformat()
+
+
+def _daqi_value(air_quality: float) -> float:
+    """The canonical air-quality value: a whole UK DAQI index from 1 to 10.
+
+    Rounds half up (Defra's rule) and refuses anything off the scale, so a
+    value on the retired 0-500 scale can never pass as a plausible index.
+    """
+    value = float(air_quality)
+    if not math.isfinite(value):
+        return value  # unmeasured: the risk engine and AI already treat it as absent
+    index = daqi.round_half_up(value)
+    if not 1 <= index <= 10:
+        raise ValueError(f"air_quality {air_quality!r} is not a UK air quality index (1-10)")
+    return float(index)
 
 
 def make_reading(
@@ -74,7 +92,7 @@ def make_reading(
         "longitude": node["longitude"],
         "temperature": round(float(temperature), 2),
         "humidity": round(float(humidity), 2),
-        "air_quality": round(float(air_quality), 2),
+        "air_quality": _daqi_value(air_quality),
         "water_level": round(float(water_level), 3),
         "wind_speed": round(float(wind_speed), 2),
         "wind_chill": round(float(wind_chill), 2),
@@ -108,6 +126,9 @@ def validate_reading(reading: dict) -> None:
         raise ValueError(f"reading has invalid quality_flag {reading['quality_flag']!r}")
     if reading["is_simulated"] != (reading["source"] != "hardware"):
         raise ValueError("is_simulated disagrees with source")
+    air = reading["air_quality"]
+    if not (isinstance(air, (int, float)) and float(air).is_integer() and 1 <= air <= 10):
+        raise ValueError(f"reading air_quality {air!r} is not a UK air quality index (1-10)")
 
 
 class SensorAdapter(ABC):

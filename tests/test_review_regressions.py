@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def _reading(node_id="CENTRAL-LDN", **overrides):
     r = {
         "node_id": node_id,
-        "temperature": 15.0, "humidity": 60.0, "air_quality": 40.0,
+        "temperature": 15.0, "humidity": 60.0, "air_quality": 2.0,
         "water_level": 0.3, "wind_speed": 4.0, "barometric_pressure": 1013.0,
         "scenario": "demo", "source": "demo", "is_simulated": True,
     }
@@ -145,7 +145,7 @@ def test_stored_score_band_and_text_agree(detector):
 # --- Mesh correlation is same-hazard ----------------------------------------
 
 def test_mesh_correlation_requires_the_same_hazard(detector):
-    smog_node = _reading("CENTRAL-LDN", air_quality=180.0)
+    smog_node = _reading("CENTRAL-LDN", air_quality=6.0)  # Moderate: elevated smog
     flooding_neighbours = [_reading("HYDE-PARK", water_level=3.5),
                            _reading("CAMDEN", water_level=3.5)]
     results = {r["node_id"]: r for r in compute_all([smog_node, *flooding_neighbours], detector)}
@@ -277,11 +277,11 @@ def _load_tour_module():
 def test_demo_tour_numbers_match_the_readme():
     rows = {r["scenario"]: r for r in _load_tour_module().run_tour()}
     expected = {
-        "normal":   (3.9, 11.4, "Greenwich", "SAFE", 0),
-        "flood":    (44.2, 100.0, "Regent's Canal (Little Venice)", "CRITICAL", 4),
-        "heatwave": (78.8, 100.0, "Brixton", "CRITICAL", 12),
-        "smog":     (82.7, 100.0, "Brixton", "CRITICAL", 15),
-        "storm":    (98.1, 100.0, "Brixton", "CRITICAL", 20),
+        "normal":   (0.0, 0.2, "River Wandle (Wandsworth)", "SAFE", 0),
+        "flood":    (41.0, 100.0, "Regent's Canal (Little Venice)", "CRITICAL", 4),
+        "heatwave": (75.9, 100.0, "Brixton", "CRITICAL", 13),
+        "smog":     (79.8, 97.3, "Stratford", "CRITICAL", 18),
+        "storm":    (94.7, 100.0, "Brixton", "CRITICAL", 20),
     }
     for scenario, (avg, mx, worst, level, alerts) in expected.items():
         row = rows[scenario]

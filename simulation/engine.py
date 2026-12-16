@@ -20,13 +20,15 @@ from config.nodes import NEIGHBOURS, NODES_BY_ID
 from simulation.scenarios import scenario_delta
 
 # Realistic London-area baselines per environment. Values are deliberately
-# calm so a "normal" scenario sits firmly in the SAFE band.
+# calm so a "normal" scenario sits firmly in the SAFE band. Air quality is in
+# UK Daily Air Quality Index units (1-10); each reading rounds it to the whole
+# index, so every baseline here is Low (1-3), as ordinary London air is.
 BASE_VALUES: dict[str, dict[str, float]] = {
-    "school":      {"temperature": 15.0, "humidity": 65, "air_quality": 45, "water_level": 0.30, "wind_speed": 4.0, "barometric_pressure": 1013},
-    "river":       {"temperature": 14.0, "humidity": 78, "air_quality": 30, "water_level": 1.20, "wind_speed": 4.0, "barometric_pressure": 1011},
-    "residential": {"temperature": 15.0, "humidity": 68, "air_quality": 50, "water_level": 0.35, "wind_speed": 4.5, "barometric_pressure": 1013},
-    "urban":       {"temperature": 16.0, "humidity": 60, "air_quality": 65, "water_level": 0.25, "wind_speed": 5.0, "barometric_pressure": 1013},
-    "park":        {"temperature": 14.0, "humidity": 72, "air_quality": 30, "water_level": 0.40, "wind_speed": 5.0, "barometric_pressure": 1012},
+    "school":      {"temperature": 15.0, "humidity": 65, "air_quality": 2.0, "water_level": 0.30, "wind_speed": 4.0, "barometric_pressure": 1013},
+    "river":       {"temperature": 14.0, "humidity": 78, "air_quality": 1.6, "water_level": 1.20, "wind_speed": 4.0, "barometric_pressure": 1011},
+    "residential": {"temperature": 15.0, "humidity": 68, "air_quality": 2.2, "water_level": 0.35, "wind_speed": 4.5, "barometric_pressure": 1013},
+    "urban":       {"temperature": 16.0, "humidity": 60, "air_quality": 2.6, "water_level": 0.25, "wind_speed": 5.0, "barometric_pressure": 1013},
+    "park":        {"temperature": 14.0, "humidity": 72, "air_quality": 1.6, "water_level": 0.40, "wind_speed": 5.0, "barometric_pressure": 1012},
 }
 
 # How a channel responds to the compressed daily cycle (amplitude of the sine
@@ -34,7 +36,7 @@ BASE_VALUES: dict[str, dict[str, float]] = {
 _CYCLE = {
     "temperature":         {"amp": 3.0,  "noise": 0.4},
     "humidity":            {"amp": -6.0, "noise": 1.2},
-    "air_quality":         {"amp": 6.0,  "noise": 2.5},
+    "air_quality":         {"amp": 0.3,  "noise": 0.1},
     "water_level":         {"amp": 0.05, "noise": 0.02},
     "wind_speed":          {"amp": 1.5,  "noise": 0.6},
     "barometric_pressure": {"amp": 2.0,  "noise": 0.8},
@@ -44,7 +46,7 @@ _CYCLE = {
 _CLAMP = {
     "temperature": (-15, 55),
     "humidity": (0, 100),
-    "air_quality": (0, 500),
+    "air_quality": (1, 10),
     "water_level": (0, 12),
     "wind_speed": (0, 60),
     "barometric_pressure": (940, 1060),

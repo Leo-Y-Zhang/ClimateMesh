@@ -1,0 +1,12 @@
+Each pre-round-3 fixture at commit 4c1f4b0 (git show) compared with today's file after removing only the round-3 pollutant blocks (pollutants, training.pollutants, provenance.pollutants/pollutant_training):
+flood-2021-07-12: existing keys identical; pollutant hours 48 (24 lead-in)
+heat-2022-07-19: existing keys identical; pollutant hours 72 (24 lead-in)
+storm-2022-02-18: existing keys identical; pollutant hours 48 (24 lead-in)
+holdout-2023-03-06: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2023-06-05: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2023-09-04: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2023-12-04: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2024-03-04: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2024-06-03: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2024-09-02: existing keys identical; pollutant hours 192 (24 lead-in)
+holdout-2024-12-02: existing keys identical; pollutant hours 192 (24 lead-in)

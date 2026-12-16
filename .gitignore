@@ -24,6 +24,7 @@ evidence/replay/*
 !evidence/replay/held-out-alerts.csv
 !evidence/replay/held-out-alerts.csv.gz
 !evidence/replay/round-1/
+!evidence/replay/round-2/
 !evidence/replay/checks/
 
 # Field check: sensor readings, the site's location and downloads stay private
@@ -32,6 +33,9 @@ evidence/replay/*
 
 # Cached Open-Meteo historical archive training data (offline-friendly repeat runs)
 ai/_archive_cache.json
+
+# Downloaded UK-AIR monitoring CSVs (Defra, OGL v3); digests are in evidence/replay/measured-daqi.json
+data/ukair/
 
 # Vernier GDX helper module (downloaded by setup_pi.sh on the Pi)
 /gdx/
