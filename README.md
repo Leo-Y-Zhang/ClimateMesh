@@ -337,6 +337,21 @@ file paths can be overridden with `PI_DAY_MODEL_PATH`, `PI_DAY_OS_RELEASE_PATH`,
 `PI_DAY_MEMINFO_PATH` and `PI_DAY_THERMAL_PATH` (the thermal override bypasses
 `vcgencmd measure_temp`). Optional `--output-dir` changes the report directory.
 
+## Field check and user test
+
+**Outdoor sensor check.** On the Pi, `python scripts/field_check.py log --days 5` runs
+the engine in hardware mode and keeps every reading of the physical sensor (`status`
+and `stop` too; `log` again resumes). Afterwards,
+`python scripts/field_check.py analyse --lat <lat> --lon <lon>` compares each hour with
+the nearest official airport station (METAR, measured) and Open-Meteo (modelled)
+against targets fixed in advance. The report and figure never contain the location.
+Protocol, targets and limits: [docs/field_check.md](docs/field_check.md).
+
+**Real-user test kit.** [docs/user_test/](docs/user_test/) has a one-page facilitator
+script and observation form, as Markdown and print-ready PDF, and a guide to turning
+what you see into one change, written up honestly. Participants are recorded by role
+only, with no recordings.
+
 ## Run commands
 
 ```bash
