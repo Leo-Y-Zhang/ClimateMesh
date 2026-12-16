@@ -1,6 +1,6 @@
 # Recorded replay: as found → round 1 → round 2 → round 3
 
-Round 3 scores smog on the UK Daily Air Quality Index (DAQI) and bounds escalation to one band. On the development data (the three events and the 2023 and 2024 weeks, all seen before) 2024 alert-hours fall **1,992 → 147** and 2023 **4,185 → 1,601**, and no alert is left whose driving hazard is SAFE. The 2025 test weeks were fixed and the code locked and pushed before any 2025 data were fetched; on them round 3 raises **595 alert-hours, 108 node episodes and 13 London-wide episodes** (the unchanged round-2 code on the same weeks: 1,839 / 359 / 30). Against London's measured DAQI from ten Defra monitoring sites, round 3 has **no Low-day smog alert in development and one in 2025**, but it **misses many Moderate days** (6 of 12 caught in development, 1 of 4 in 2025). Cold alerts near 0 °C, which round 3 did not touch, are now the bulk of what remains. The sections after round 3 keep the earlier rounds' record as it was reported.
+Round 3 scores smog on the UK Daily Air Quality Index (DAQI) and bounds escalation to one band. On the development data (the three events and the 2023 and 2024 weeks, all seen before) 2024 alert-hours fall **1,992 → 147** and 2023 **4,185 → 1,601**, and no alert is left whose driving hazard is SAFE. The 2025 test weeks were fixed and the code locked and pushed before any 2025 data were fetched; on them round 3 raises **595 alert-hours, 108 node episodes and 13 London-wide episodes** (the unchanged round-2 code on the same weeks: 1,839 / 359 / 30). Against London's measured DAQI from ten Defra monitoring sites, round 3 has **no Low-day smog alert in development and one in 2025**, but it **misses many Moderate days** (6 of 12 caught in development, 1 of 4 in 2025). Cold alerts near 0 °C, which round 3 did not touch, are now the bulk of what remains. [Round 3.1](#round-31-gauge-hour-alignment) then aligned the gauge-fed flood replay's hours with the grid's (Putney Heath's wettest hour is 31.29 mm, not 33.24 mm); every other output is byte-identical. The sections after round 3.1 keep the earlier rounds' record as it was reported.
 
 ## Round 3: the UK air-quality index and one-band escalation
 
@@ -56,7 +56,7 @@ Each cell is **alert-hours / node episodes / London-wide episodes**, round 2 →
 
 Alerts whose driving hazard alone is SAFE (sub-score below 30) fall to **zero** everywhere (round 2: 21 in Eunice, 197 in 2023, 10 in 2024). The remaining smog alerts sit at index 4–6 and are all ozone in hot spells (18–19 July 2022, 10–11 June 2023, 7 and 9 September 2023), which the measured data confirm below. The heat and Eunice peaks still raise CRITICAL 100 at CAMDEN (38.0 °C; 19.38 m/s). Remaining storm alerts occur at winds of 13.1–19.4 m/s (round 2: from 11.2 m/s).
 
-**Worse or no better.** Cold is untouched: 2023 cold alert-hours are **1,095 → 1,097** and 2024 **137 → 147**, at −3.6 to 2.4 °C, and March 2023 still raises **118** alerts in its first six hours (2024: **108**). A temperature sub-score near 49 at 0 °C is MODERATE on its own, and one band of escalation from the supporting terms and multipliers still reaches WARNING; the cap only stops CRITICAL (387 alerts capped in March 2023). September 2023 heat alerts rise **58 → 204** (29.0–31.5 °C, all WARNING from a MODERATE hazard) because smog no longer outranks temperature there. June 2023 gains 13 heat alerts the same way. The gauge-fed PUTNEY flood first warns at **17:00 instead of 16:00** (CRITICAL at 19:00 instead of 18:00): at 16:00 both rounds see a water sub-score of 46.8, but round 2's 67.3 came from AI ×1.27 and a small European-AQI term; the forest trained on the UK index does not flag that hour, so it stays MODERATE 51.8. Its grid variant peaks at SAFE 19.2 (round 2: MODERATE 53.4); it never reaches WARNING in either round. Full-window AI firing is 37.17 %, 22.80 %, 28.18 % and 5.95 % in 2023 and 3.90 %, 0.36 %, 11.85 % and 13.10 % in 2024.
+**Worse or no better.** Cold is untouched: 2023 cold alert-hours are **1,095 → 1,097** and 2024 **137 → 147**, at −3.6 to 2.4 °C, and March 2023 still raises **118** alerts in its first six hours (2024: **108**). A temperature sub-score near 49 at 0 °C is MODERATE on its own, and one band of escalation from the supporting terms and multipliers still reaches WARNING; the cap only stops CRITICAL (387 alerts capped in March 2023). September 2023 heat alerts rise **58 → 204** (29.0–31.5 °C, all WARNING from a MODERATE hazard) because smog no longer outranks temperature there. June 2023 gains 13 heat alerts the same way. The gauge-fed PUTNEY flood first warns at **17:00 instead of 16:00** (CRITICAL at 19:00 instead of 18:00): at 16:00 both rounds see a water sub-score of 46.8, but round 2's 67.3 came from AI ×1.27 and a small European-AQI term; the forest trained on the UK index does not flag that hour, so it stays MODERATE 51.8 (with round 3.1's aligned gauge hours: the same hours, scores 56.1, 73.1 and 90.9; [below](#round-31-gauge-hour-alignment)). Its grid variant peaks at SAFE 19.2 (round 2: MODERATE 53.4); it never reaches WARNING in either round. Full-window AI firing is 37.17 %, 22.80 %, 28.18 % and 5.95 % in 2023 and 3.90 %, 0.36 %, 11.85 % and 13.10 % in 2024.
 
 ### The locked 2025 result
 
@@ -139,6 +139,37 @@ python scripts/fetch_history.py --event holdout-2025-03-03   # and 06-02, 09-01,
 python scripts/replay_event.py --event holdout-2025-03-03    # and the other three weeks
 python scripts/reproduce_round2.py --out out/round-2-2025 --extra holdout-2025-03-03 \
     --extra holdout-2025-06-02 --extra holdout-2025-09-01 --extra holdout-2025-12-01
+```
+
+## Round 3.1: gauge-hour alignment
+
+**What was wrong.** The rain-gap study ([rain_gap.md](rain_gap.md)) found that the gauge-fed replay put each Environment Agency 15-minute reading into the London clock hour in which its timestamp fell. EA stamps the *end* of each quarter, and an Open-Meteo hour labelled H holds the rain of the hour before H, so that bucket ran 45 minutes late against the hour it was labelled. Because the fixtures' hour labels are UTC (the timing finding above), in the July 2021 flood each gauge hour in fact began 15 minutes before the grid hour it replaced: the two errors partly cancelled, which is why the timeline below barely moves.
+
+**The fix.** `local_gauge_hours` in `simulation/replay.py` now imports the rain-gap study's rule (`hour_end_for_stamp` in `scripts/rain_gap.py`): each reading joins the hour it closes, labelled in UTC like the grid, so a gauge hour replaces exactly the grid hour it stands in for. The label premise was re-checked at source: Open-Meteo's PUTNEY cell for 12 July 2021, requested with `timezone=UTC`, matches the fixture's 24 hourly values exactly, and the same values moved to true BST labels do not. The UTC-day EA request now gives the first hour one of its four quarter-hours (before, that hour was empty) and leaves three quarter-hours (23:15 to 23:45 UTC) outside the window.
+
+**Putney Heath.** Its wettest hour is **31.29 mm** (the hour ending 16:00 UTC, 16:00 to 17:00 BST); the replay previously reported 33.24 mm. All 23 complete hours now equal the rain-gap study's table exactly ([test](../tests/test_gauge_hour_alignment.py)). In the same hour the replay grid's PUTNEY cell holds **1.5 mm**, and the 9 km cell that contains the gauge 1.0 mm (rain-gap study). The window total is 47.22 mm (was 47.21), with 0.03 mm outside it (was 0.04); the requested UTC day is still 47.25 mm. Wanstead → ILFORD peaks at 3.0 mm (was 2.6) in the same hour as before.
+
+**Outcome.** The gauge-fed PUTNEY timeline keeps its hours: MODERATE at 16:00 (**51.8 → 56.1**, water sub-score 46.8 → 51.1), first WARNING at 17:00 (**71.9 → 73.1**), first CRITICAL at 19:00 (**89.9 → 90.9**), peak CRITICAL 100.0 at 23:00. Alerts by type (flood 20, sensor-check 13), alert-hours (33), episodes (6 per node, 2 London-wide), AI firing (79/480) and the damped nodes are unchanged, and the calibration summary, held-out alert list, feature diagnostics and ablation regenerate byte-identical. Two figures change: the [flood hero](../evidence/replay/figures/flood-2021-07-12-hero.png) and [all gauges](../evidence/replay/figures/flood-2021-07-12-all-gauges.png).
+
+**Unchanged.** Every replay without gauges: all 15 grid outputs (the three events, the eight 2023 and 2024 development weeks and the four locked 2025 test weeks) are byte-identical before and after, with their sha256 listed in [checks/round-3.1-gauge-hours.txt](../evidence/replay/checks/round-3.1-gauge-hours.txt). The as-found, round-1 and round-2 evidence is untouched and still reproduces byte for byte.
+
+**The lock.** `simulation/replay.py` is one of the fifteen files that [round-3-lock.json](../evidence/replay/round-3-lock.json) pins, and the lock permits no later change except the four 2025 EVENTS lines. This amendment is outside that permission, so it is declared rather than hidden: [round-3.1-amendment.json](../evidence/replay/round-3.1-amendment.json) records its six text replacements, the reason and the scope, and the lock file is unchanged. [tests/test_round3_lock.py](../tests/test_round3_lock.py) reverses exactly those replacements and requires the locked sha256, so nothing else in the file can have changed; the file at the lock commit `dd9f2c3` has that hash. The 2025 result was scored before the amendment, and its outputs are byte-identical after it.
+
+**Still open.** In summer windows the replay's time axis is UTC labelled as London time (the timing finding above). Gauge and grid now share that axis, so their alignment is exact, but summer clock times in the replay still read one hour early. Fixing the axis is its own round, and the gauge labels must move with it; a test pins the premise that the flood grid was fetched on GMT.
+
+### Round-3.1 commands
+
+Output tails and hashes are in [checks/round-3.1-gauge-hours.txt](../evidence/replay/checks/round-3.1-gauge-hours.txt).
+
+```bash
+python scripts/replay_event.py --all --out out/before    # main at 2078150, before the change
+python scripts/replay_event.py --all --out out/after     # after; sha256 of all 16 outputs compared
+python scripts/replay_event.py --event flood-2021-07-12 --variant gauges
+python scripts/calibration_report.py                      # no output changed
+python scripts/replay_figures.py                          # hero and all-gauges figures changed
+python scripts/reproduce_round2.py --out out/round-2-check
+python scripts/reproduce_as_found.py --out out/as-found-check
+python -m pytest -q
 ```
 
 ## Rounds 1 and 2: the record as reported then

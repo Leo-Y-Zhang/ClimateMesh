@@ -433,6 +433,17 @@ round 3 and is now most of what remains; March 2025 cold alerts rose 97 → 372 
 that round 2 had labelled smog became cold, and March still alerts in its first six
 hours (116). The gauge-fed PUTNEY flood now first warns at 17:00, not 16:00.
 
+**Round 3.1** aligns the gauge-fed replay's hours with the grid's. EA stamps the end
+of each 15-minute reading and an Open-Meteo hour holds the hour before its label, so
+each reading now joins the hour it closes (the rain-gap study's rule, imported).
+Putney Heath's wettest hour is **31.29 mm**, not the 33.24 mm reported before, against
+1.5 mm in the PUTNEY node's grid cell in that same hour. The PUTNEY timeline keeps its
+hours (WARNING 17:00, CRITICAL 19:00) with slightly higher scores. Every replay that
+uses no gauges, including the four locked 2025 weeks, is byte-identical; the change to
+a locked file is declared in
+[round-3.1-amendment.json](evidence/replay/round-3.1-amendment.json) and checked by the
+lock test ([report](docs/replay_report.md#round-31-gauge-hour-alignment)).
+
 **Checked against measured air quality.** For every replayed day, London's measured
 UK index (the highest of ten Defra AURN monitoring sites, background and roadside,
 scored with the same rules; [measured-daqi.json](evidence/replay/measured-daqi.json))
@@ -498,7 +509,7 @@ of its replays without Git.
 **Limitations:** gridded reanalysis smooths local rainfall; nearby nodes can share
 a cell, so mesh agreement is dependent evidence. Water is a rainfall proxy, not
 measured depth. Only two all-Good gauges qualify within 3 km; the UTC gauge request
-omits the first BST hour, whose empty bucket is a gap rather than dryness. Wind
+gives the first hour one of its four quarter-hours, a partial sum rather than dryness. Wind
 uses sustained speed, not gusts. Training uses one central weather location. Air
 quality is the UK index computed from modelled concentrations, not an official
 reading. The only independent labels are for smog, on 88 days. This is

@@ -15,10 +15,11 @@ CAPTIONS = {
     "flood-2021-07-12": (
         "London flash floods, 12 July 2021. Hourly Open-Meteo gridded reanalysis "
         "(roughly 9–11 km) smooths local convective storms. The gauges variant substitutes "
-        "EA 15-minute rainfall summed to local hours only for all-Good gauges within 3 km "
-        "of a node; that distance rule is a modelling choice. Water level remains a rainfall "
-        "proxy. The UTC gauge request omits the first BST hour; empty hourly sums are not "
-        "evidence of dry weather. This is a retrospective replay, not a forecast or field validation."),
+        "EA 15-minute rainfall, each reading summed into the hour it closes on the grid's own "
+        "hour labels, only for all-Good gauges within 3 km of a node; that distance rule is a "
+        "modelling choice. Water level remains a rainfall proxy. The UTC gauge request gives "
+        "the first hour one of its four quarter-hours; a partial sum is not evidence of dry "
+        "weather. This is a retrospective replay, not a forecast or field validation."),
     "heat-2022-07-19": (
         "UK record heat, 18–19 July 2022. Recorded hourly Open-Meteo gridded reanalysis "
         "at roughly 9–11 km supplies weather and archived air quality where available. "

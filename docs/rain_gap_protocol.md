@@ -10,6 +10,11 @@ copy is [`evidence/rain-gap/protocol.json`](../evidence/rain-gap/protocol.json);
 the analysis reads every threshold from that file, and the tests check that the
 published summary was computed under it.
 
+> Note added 16 December 2026, after the study; the protocol itself is unchanged.
+> The 33.24 mm above came from the replay's misaligned quarter-hours. Under this
+> protocol's hour rule Putney Heath's wettest hour is 31.29 mm, and replay round 3.1
+> now uses the same rule ([replay report](replay_report.md#round-31-gauge-hour-alignment)).
+
 Throughout, **measured gauge** means an EA rain gauge reading and **modelled
 grid** means a weather-model value for a grid cell.
 

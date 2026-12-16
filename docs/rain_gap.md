@@ -2,7 +2,8 @@
 
 Climate Mesh's case for local rain gauges rested on one hour: on 12 July 2021 the
 Environment Agency (EA) gauge at Putney Heath measured 33.24 mm while the Open-Meteo
-grid cell for the nearby node showed 1.5 mm. This study replaces that anecdote with a
+grid cell for the nearby node showed 1.5 mm (the replay's figures then; with its
+quarter-hours aligned, the gauge's hour is 31.29 mm, below). This study replaces that anecdote with a
 five-year statistic whose rules were fixed and pushed before any of its data were
 downloaded ([protocol](rain_gap_protocol.md), commit `cc23f7c`). The full generated
 report, with every table, is [`evidence/rain-gap/report.md`](../evidence/rain-gap/report.md).
@@ -64,9 +65,11 @@ Under this protocol's hour alignment, Putney Heath's wettest hour on 12 July 202
 31.29 mm (16:00 to 17:00 BST). The 9 km cell that contains the gauge showed 1.0 mm that
 hour and 2.0 mm the hour before. Its grid share, 3.2%, is typical rather than unusual:
 57.1% of the 14 hours of 20 mm or more had a share at or below it. The original 33.24 mm
-and 1.5 mm came from the replay, which uses the PUTNEY node's cell and sums the readings
-stamped 15:00 to 15:45 UTC. Those cover rain from 14:45 to 15:45 UTC, 45 minutes later
-than the grid hour they are compared with. This study does not change the replay.
+and 1.5 mm came from the replay, which uses the PUTNEY node's cell. It summed the readings
+stamped 15:00 to 15:45 UTC, which cover rain from 14:45 to 15:45 UTC, and set them against
+that cell's hour of 15:00 to 16:00 UTC (the replay fixtures' hour labels are UTC). Replay
+round 3.1 now uses this study's hour rule ([replay report](replay_report.md#round-31-gauge-hour-alignment)):
+its Putney Heath peak is the same 31.29 mm, against 1.5 mm in the PUTNEY node's cell that hour.
 
 ## What it means for a school
 
