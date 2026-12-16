@@ -13,6 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 
 from dashboard.accessibility import PALETTES
@@ -312,12 +313,13 @@ def calibration_figure(out):
             bars = ax.bar(x + (i - (len(selected) - 1) / 2) * width, values,
                           width * 0.95, color=colour, label=label)
             labels = [f"{v}\n({report[k][version]['alert_hours']} h)" for k, v in zip(keys, values)]
-            ax.bar_label(bars, labels=labels, fontsize=7, padding=3)
+            ax.bar_label(bars, labels=labels, fontsize=7 if len(selected) < 4 else 5.8, padding=3)
         labels = [k.replace('-grid', '').replace('-gauges', '\ngauges').replace('holdout-', '')
                   for k in keys]
         ax.set_xticks(x, labels, fontsize=8)
         ax.set_title(title, fontsize=11)
         ax.set_ylabel('London-wide episodes')
+        ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
         ax.spines[['top', 'right']].set_visible(False)
         ax.margins(y=0.3)
         ax.grid(axis='y', alpha=0.15)

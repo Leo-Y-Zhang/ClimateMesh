@@ -70,7 +70,7 @@ def replay_counts(directory=ROOT / "evidence/replay"):
 
 
 def heldout_counts(directory=ROOT / "evidence/replay"):
-    """Final held-out week replays (2023 development + 2024 test), as scored."""
+    """Final held-out week replays (2023-2024 development, 2025 locked test), as scored."""
     payloads = [load_json(path) for path in sorted(Path(directory).glob("holdout-*-grid.json*"))]
     payloads = [p for p in payloads if p.get("per_hour")]  # replays only, not placeholders
     return {"heldout_weeks": len(payloads),
@@ -110,7 +110,7 @@ def tiles(numbers):
     replay, bench = numbers["replay"], numbers["benchmark"]
     return [(f"{numbers['tests']:,}", "Collected tests"),
             (f"{numbers['source_lines']:,}", "Python lines · tests/venvs excluded"),
-            (f"{replay['heldout_weeks']:,}", "Held-out real weeks · 2023, 2024"),
+            (f"{replay['heldout_weeks']:,}", "Held-out real weeks · 2023-2025"),
             (f"{numbers['nodes']:,}", "Illustrative London nodes"),
             (f"{numbers['channels']:,}", "Channels per reading"),
             (f"{numbers['sources']:,}", "Supported data provenances"),

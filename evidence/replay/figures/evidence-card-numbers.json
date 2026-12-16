@@ -1,7 +1,7 @@
 {
-  "tests": 476,
-  "source_lines": 8668,
-  "test_files": 34,
+  "tests": 558,
+  "source_lines": 9587,
+  "test_files": 38,
   "nodes": 20,
   "channels": 8,
   "sources": 5,
@@ -13,8 +13,8 @@
     "node_hours": 2400,
     "gauges_fetched": 34,
     "gauges_used": 2,
-    "heldout_weeks": 8,
-    "heldout_node_hours": 26880
+    "heldout_weeks": 12,
+    "heldout_node_hours": 40320
   },
   "evaluation": {
     "quiet": 30,
@@ -22,11 +22,11 @@
     "event": 1200
   },
   "benchmark": {
-    "median_ms": 34.0,
+    "median_ms": 157.0,
     "cycles": 5,
     "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
-    "output": "================================================================\n  Climate Mesh benchmark\n================================================================\n  Machine             : x86_64 (Linux), 6 GB\n  Python              : 3.11.17\n  Model training      : 0.1 s (2,000 synthetic samples)\n  Full 20-node cycle  : median 34 ms over 5 cycles (read, AI scoring, risk, alerts, database)\n  Peak memory (engine): 304 MB\n----------------------------------------------------------------\n  Sentence for the write-up (section 7):\n  Measured on our x86_64 (Linux) (6 GB, Python 3.11.17): the anomaly model trains in 0.1 s and a full cycle of 20 nodes (read, AI scoring, risk, alerts, database) takes about 34 ms against a 2-second read interval; the engine peaks at about 304 MB of memory; the test suite was not run.\n================================================================\n"
+    "output": "================================================================\n  Climate Mesh benchmark\n================================================================\n  Machine             : x86_64 (Linux), 10 GB\n  Python              : 3.11.18\n  Model training      : 0.4 s (2,000 synthetic samples)\n  Full 20-node cycle  : median 157 ms over 5 cycles (read, AI scoring, risk, alerts, database)\n  Peak memory (engine): 334 MB\n----------------------------------------------------------------\n  Sentence for the write-up (section 7):\n  Measured on our x86_64 (Linux) (10 GB, Python 3.11.18): the anomaly model trains in 0.4 s and a full cycle of 20 nodes (read, AI scoring, risk, alerts, database) takes about 157 ms against a 2-second read interval; the engine peaks at about 334 MB of memory; the test suite was not run.\n================================================================\n"
   },
-  "commit": "ec64d30",
-  "generated": "2026-12-04T21:40:23+00:00"
+  "commit": "dd9f2c3",
+  "generated": "2026-12-16T04:03:23+00:00"
 }
