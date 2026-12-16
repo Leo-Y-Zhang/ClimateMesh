@@ -103,7 +103,7 @@ def test_calculate_base_keys(detector):
 def _reading(node_id, **overrides):
     r = {
         "node_id": node_id,
-        "temperature": 15.0, "humidity": 60.0, "air_quality": 40.0,
+        "temperature": 15.0, "humidity": 60.0, "air_quality": 2.0,
         "water_level": 0.3, "wind_speed": 4.0, "barometric_pressure": 1013.0,
         "scenario": "demo", "source": "demo", "is_simulated": True,
     }
@@ -112,11 +112,12 @@ def _reading(node_id, **overrides):
 
 
 def test_explanation_uses_graded_severity_language(detector):
-    # A dangerous AQI and a critical water level must surface graded,
+    # High air pollution and a critical water level must surface graded,
     # value-embedded contributor language, not just the plain channel names.
-    reading = _reading("CENTRAL-LDN", air_quality=250.0, water_level=4.2)
+    # Air quality uses the UK index and Defra's own band word.
+    reading = _reading("CENTRAL-LDN", air_quality=8.0, water_level=4.2)
     explanation = compute_all([reading], detector)[0]["explanation"]
-    assert "dangerous air quality (AQI 250)" in explanation
+    assert "High air pollution (air quality index 8 of 10)" in explanation
     assert "critical water level (4.2 m)" in explanation
 
 

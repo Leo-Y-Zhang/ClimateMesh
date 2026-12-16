@@ -1,0 +1,1 @@
+4c1f4b0f999424a41e5f1af65822ab65779e5b4b main before round 3: the round-2 scoring that produced these outputs (tests at that commit replay them byte for byte)

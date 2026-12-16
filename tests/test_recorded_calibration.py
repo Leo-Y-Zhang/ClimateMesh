@@ -19,15 +19,40 @@ from simulation.replay import ROOT, write_replay
 from simulation.replay_io import read_json
 
 
-def recorded(event, variant="grid"):
-    return read_json(ROOT / "evidence" / "replay" / f"{event}-{variant}.json")
+STAGE_DIRS = {"round_2": ROOT / "evidence" / "replay" / "round-2",
+              "round_3": ROOT / "evidence" / "replay"}
 
 
-def test_as_found_evidence_is_unchanged():
-    base = ROOT / "evidence" / "replay" / "as-found"
+def recorded(event, variant="grid", stage="round_3"):
+    return read_json(STAGE_DIRS[stage] / f"{event}-{variant}.json")
+
+
+@pytest.mark.parametrize("stage", ["as-found", "round-2"])
+def test_preserved_evidence_is_unchanged(stage):
+    base = ROOT / "evidence" / "replay" / stage
     manifest = json.loads((base / "sha256.json").read_text())
+    assert manifest
     for path, digest in manifest.items():
         assert hashlib.sha256((base / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_no_round_3_alert_has_a_safe_driving_hazard():
+    """The one-band cap, checked on every recorded alert the current engine made."""
+    from scripts.calibration_report import driving_sub
+    replays = sorted((ROOT / "evidence" / "replay").glob("*-g*.json*"))
+    assert len(replays) >= 12
+    alerts = 0
+    for path in replays:
+        for step in read_json(path)["per_hour"]:
+            for row in step["nodes"]:
+                if not row["alert"]:
+                    continue
+                alerts += 1
+                assert driving_sub(row) >= 30, (path.name, step["hour"], row["node_id"])
+                if row["escalation_capped"]:
+                    assert row["band"] == {"SAFE": "MODERATE", "MODERATE": "WARNING",
+                                           "WARNING": "CRITICAL"}[row["hazard_level"]]
+    assert alerts > 0
 
 
 @pytest.mark.parametrize("event,expected", [
@@ -40,14 +65,22 @@ def test_recorded_quiet_hour_multiplier_alerts(event, expected):
     assert not any(r["alert"] == "flood" for r in rows)
 
 
-@pytest.mark.parametrize("event,expected", [
-    ("holdout-2023-03-06", (140, 1575)),
-    ("holdout-2023-06-05", (177, 347)),
-    ("holdout-2023-09-04", (150, 1278)),
-    ("holdout-2023-12-04", (0, 518)),
+@pytest.mark.parametrize("stage,event,expected", [
+    ("round_2", "holdout-2023-03-06", (140, 1575)),
+    ("round_2", "holdout-2023-06-05", (177, 347)),
+    ("round_2", "holdout-2023-09-04", (150, 1278)),
+    ("round_2", "holdout-2023-12-04", (0, 518)),
+    ("round_3", "holdout-2023-03-06", (134, 862)),
+    ("round_3", "holdout-2023-06-05", (0, 210)),
+    ("round_3", "holdout-2023-09-04", (0, 255)),
+    ("round_3", "holdout-2023-12-04", (0, 140)),
+    ("round_3", "holdout-2024-03-04", (0, 142)),
+    ("round_3", "holdout-2024-06-03", (0, 0)),
+    ("round_3", "holdout-2024-09-02", (0, 0)),
+    ("round_3", "holdout-2024-12-02", (0, 5)),
 ])
-def test_fixed_held_out_rule_reports_residual_alerts(event, expected):
-    counts = Counter(alert_class(r) for h in recorded(event)["per_hour"]
+def test_fixed_held_out_rule_reports_residual_alerts(stage, event, expected):
+    counts = Counter(alert_class(r, stage) for h in recorded(event, stage=stage)["per_hour"]
                      for r in h["nodes"] if r["alert"])
     assert (counts["hazard-alone"], counts["multiplier-dependent"]) == expected
 
@@ -55,7 +88,7 @@ def test_fixed_held_out_rule_reports_residual_alerts(event, expected):
 def test_humidity_alone_is_safe_even_with_maximum_ai_multiplier():
     readings = HistoryAdapter(ROOT / "data/history/flood-2021-07-12.json").read_hour(0)
     for r in readings:
-        r.update(temperature=18, humidity=100, air_quality=40, water_level=0.3,
+        r.update(temperature=18, humidity=100, air_quality=2, water_level=0.3,
                  wind_speed=2, barometric_pressure=1013)
 
     class MaximumAnomaly:
@@ -72,7 +105,7 @@ def test_humidity_alone_is_safe_even_with_maximum_ai_multiplier():
 
 def test_hazard_ranking_precedes_supporting_humidity(detector):
     r = HistoryAdapter(ROOT / "data/history/flood-2021-07-12.json").read_hour(0)[0]
-    r.update(temperature=18, humidity=100, air_quality=40, water_level=2,
+    r.update(temperature=18, humidity=100, air_quality=2, water_level=2,
              wind_speed=2, barometric_pressure=1013)
     base = calculate_base(r, detector)
     assert base["base_score"] == 44  # water 30 plus 20% of humidity 70
@@ -105,20 +138,28 @@ def test_recorded_peak_is_still_detected(event, channel, hazard, peak_hour, peak
     assert all(r["alert"] == hazard and r["band"] == "CRITICAL" for _, r in hottest)
 
 
-def test_putney_heath_measured_rain_outcome():
-    payload = recorded("flood-2021-07-12", "gauges")
+@pytest.mark.parametrize("stage,first,critical,peak,grid_peak", [
+    ("round_2", ("2021-07-12T16:00", "WARNING", 67.3), ("2021-07-12T18:00", 85.6),
+     "2021-07-12T19:00", 53.4),
+    # Round 3: one hour later. Round 2's 16:00 warning leant on supporting
+    # air-quality terms (European AQI) that the UK index no longer adds.
+    ("round_3", ("2021-07-12T17:00", "WARNING", 71.9), ("2021-07-12T19:00", 89.9),
+     "2021-07-12T23:00", 19.2),
+])
+def test_putney_heath_measured_rain_outcome(stage, first, critical, peak, grid_peak):
+    payload = recorded("flood-2021-07-12", "gauges", stage)
     report = next(g for g in payload["summary"]["gauges"] if g["label"] == "Putney Heath")
     assert report["used"] and report["nearest_node"] == "PUTNEY"
     rows = [(h["hour"], r) for h in payload["per_hour"] for r in h["nodes"] if r["node_id"] == "PUTNEY"]
-    first_hour, first = next((h, r) for h, r in rows if r["alert"])
-    assert (first_hour, first["band"], first["score"], first["corroboration"], first["alert"]) == (
-        "2021-07-12T16:00", "WARNING", 67.3, "partial", "flood")
-    critical_hour, critical = next((h, r) for h, r in rows if r["band"] == "CRITICAL")
-    assert (critical_hour, critical["score"], critical["corroboration"]) == (
-        "2021-07-12T18:00", 85.6, "partial")
+    first_hour, row = next((h, r) for h, r in rows if r["alert"])
+    assert (first_hour, row["band"], row["score"], row["corroboration"], row["alert"]) == (
+        *first, "partial", "flood")
+    critical_hour, row = next((h, r) for h, r in rows if r["band"] == "CRITICAL")
+    assert (critical_hour, row["score"], row["corroboration"]) == (*critical, "partial")
     assert payload["summary"]["peak_per_node"]["PUTNEY"] == {
-        "hour": "2021-07-12T19:00", "score": 100.0, "band": "CRITICAL"}
-    assert recorded("flood-2021-07-12")["summary"]["peak_per_node"]["PUTNEY"]["score"] == 53.4
+        "hour": peak, "score": 100.0, "band": "CRITICAL"}
+    grid = recorded("flood-2021-07-12", stage=stage)["summary"]["peak_per_node"]["PUTNEY"]
+    assert grid["score"] == grid_peak
 
 
 def test_training_rain_uses_london_midnight_and_every_environment():
@@ -129,8 +170,11 @@ def test_training_rain_uses_london_midnight_and_every_environment():
         "pressure_msl": [1013] * 4, "surface_pressure": [990] * 4,
         "wind_speed_10m": [3] * 4, "precipitation": [2, 3, 4, 5],
     }}
-    rows = _rows_from_archive(weather, {"hourly": {"european_aqi": [20] * 4}})
+    # NO2 of 250 ug/m3 in the hour is UK index 4; the time axis aligns air to weather.
+    air = {"hourly": {"time": weather["hourly"]["time"], "nitrogen_dioxide": [250.0] * 4}}
+    rows = _rows_from_archive(weather, air)
     assert rows.shape == (3 * len(ENVIRONMENTS), 6)
+    assert np.all(rows[:, 2] == 4)
     for i, rain in enumerate((2, 3, 12)):
         for j, env in enumerate(ENVIRONMENTS):
             assert rows[i * len(ENVIRONMENTS) + j, 3] == _water_level_proxy(env, rain)
@@ -154,7 +198,7 @@ def test_live_rain_sums_elapsed_local_hours_only(monkeypatch, missing):
 
     def get(url, params, timeout):
         calls.append(params)
-        return [weather if "forecast" in url else {"current": {"european_aqi": 20}} for _ in NODES]
+        return [weather if "forecast" in url else {"hourly": {"time": []}} for _ in NODES]
 
     monkeypatch.setattr("sensors.api_adapter._http_get_json", get)
     if missing:
@@ -177,7 +221,7 @@ def test_replay_writes_literal_lf(tmp_path):
 def test_pressure_alone_cannot_drive_a_storm_or_exceed_safe(detector):
     readings = HistoryAdapter(ROOT / 'data/history/flood-2021-07-12.json').read_hour(0)
     for r in readings:
-        r.update(temperature=18, humidity=60, air_quality=40, water_level=0.3,
+        r.update(temperature=18, humidity=60, air_quality=2, water_level=0.3,
                  wind_speed=2, barometric_pressure=950)
     for result in compute_all(readings, detector):
         assert result['level'] == 'SAFE'

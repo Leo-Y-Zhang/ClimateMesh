@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 
 from config.nodes import NODES_BY_ID
+from sensors import daqi
 from sensors.base import SensorAdapter, make_reading
 from sensors.hardware_status import detect
 from sensors.simulated_adapter import SimulatedAdapter
@@ -173,7 +174,8 @@ class VernierAdapter(SensorAdapter):
             # quality_flag="estimated" (never "ok") to keep "hardware" honest.
             return {
                 "temperature": temp, "humidity": humidity,
-                "air_quality": 50.0,  # placeholder: no AQI sensor wired (estimated)
+                # placeholder: no air sensor wired (estimated); a typical Low index
+                "air_quality": float(daqi.PLACEHOLDER_INDEX),
                 "water_level": 0.3,   # placeholder: no water sensor wired (estimated)
                 "wind_speed": wind, "wind_chill": m[1],
                 "heat_index": m[3], "barometric_pressure": pressure,

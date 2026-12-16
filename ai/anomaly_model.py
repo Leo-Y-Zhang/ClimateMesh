@@ -9,9 +9,10 @@ Training data — two honest paths
 --------------------------------
 * ``mode="historical"`` / ``"auto"``: train on ~30 days of **real** hourly
   weather for the Greater London area pulled from the free Open-Meteo *archive*
-  (ERA5) API, plus the matching air-quality archive. The fetch is cached to
-  disk, so the *first* run needs the network but every repeat run trains fully
-  offline from the cache.
+  (ERA5) API, plus the matching air-quality archive (pollutant concentrations,
+  turned into the UK Daily Air Quality Index exactly as serving does). The
+  fetch is cached to disk, so the *first* run needs the network but every
+  repeat run trains fully offline from the cache.
 * ``mode="synthetic"`` (default): a deterministic synthetic normal distribution,
   needing no internet — used by CI, the smoke test, and the ``--once`` cycle.
 
@@ -46,8 +47,9 @@ from sklearn.preprocessing import StandardScaler
 # Reuse the exact offline-safe HTTP helper and proxy constants from the live
 # API adapter so historical fetching behaves identically (raises ApiUnavailable
 # on any network/timeout/OS error, never invents data).
+from sensors import daqi
 from sensors.api_adapter import (
-    ApiUnavailable, _eu_aqi_to_us_scale, _http_get_json, _water_level_proxy,
+    AIR_POLLUTANTS_HOURLY, ApiUnavailable, _http_get_json, _water_level_proxy,
 )
 
 # Feature order used everywhere in this module.
@@ -62,7 +64,10 @@ FEATURES = ("temperature", "humidity", "air_quality", "water_level",
 _NORMAL = {
     "temperature": (16.0, 8.0),
     "humidity": (68.0, 15.0),
-    "air_quality": (55.0, 30.0),
+    # UK Daily Air Quality Index (1-10): ordinary London air is Low (1-3).
+    # Mean and spread follow the development training windows, where 70 % of
+    # hours are index 2 and under 1 % reach Moderate.
+    "air_quality": (2.1, 0.6),
     "water_level": (0.7, 0.6),
     "wind_speed": (5.0, 3.0),
     "barometric_pressure": (1013.0, 9.0),
@@ -84,7 +89,8 @@ ARCHIVE_AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 # archive hour is represented once per environment, using the serving proxy.
 ARCHIVE_LAT = 51.5070
 ARCHIVE_LON = -0.1280
-_ARCHIVE_CACHE_SCHEMA = 2
+# Schema 3: the air-quality column is the UK DAQI, not a rescaled European AQI.
+_ARCHIVE_CACHE_SCHEMA = 3
 
 # Archive has a few days' processing lag; step back so the window is complete.
 _ARCHIVE_LAG_DAYS = 5
@@ -121,9 +127,12 @@ def generate_training_data(n_samples: int = 2000, seed: int = 42) -> np.ndarray:
     rng = np.random.default_rng(seed)
     cols = [rng.normal(_NORMAL[f][0], _NORMAL[f][1], n_samples) for f in FEATURES]
     data = np.column_stack(cols)
-    clamps = [(-15, 55), (0, 100), (0, 500), (0, 12), (0, 60), (940, 1060)]
+    clamps = [(-15, 55), (0, 100), (1, 10), (0, 12), (0, 60), (940, 1060)]
     for i, (lo, hi) in enumerate(clamps):
         data[:, i] = np.clip(data[:, i], lo, hi)
+    # The air-quality channel is a whole index, as every served reading is.
+    aq = FEATURES.index("air_quality")
+    data[:, aq] = np.floor(data[:, aq] + 0.5)
     return data
 
 
@@ -164,25 +173,43 @@ def _save_archive_cache(path: Path, matrix: np.ndarray, meta: dict) -> None:
         pass
 
 
+def _daqi_by_time(air: dict) -> dict[str, int | None]:
+    """UK DAQI for every hour of an air-quality archive response, keyed by time.
+
+    ``air`` holds hourly pollutant concentrations, including lead-in hours
+    before the training window, so every training hour's 24-hour and 8-hour
+    means are complete -- the same rule serving applies.
+    """
+    ah = (air or {}).get("hourly", {}) or {}
+    times = ah.get("time") or []
+    present = {p: ah[p] for p in daqi.POLLUTANTS if p in ah}
+    if present and not times:
+        raise ValueError("air-quality archive has concentrations but no hourly times")
+    return dict(zip(times, daqi.index_series(present)))
+
+
 def _rows_from_archive(weather: dict, air: dict) -> np.ndarray:
     """Map Open-Meteo archive hourly arrays into the FEATURES matrix.
 
     Real measured channels: temperature, humidity, sea-level pressure, wind speed.
-    Air quality comes from the air-quality archive (european_aqi -> 0-500 scale).
+    Air quality is the UK DAQI computed from the archive's hourly pollutant
+    concentrations, matched to weather hours by time (an hour without one
+    takes the labelled Low placeholder, as serving does).
     Water level has no archive equivalent, so it reuses the same precipitation
     proxy as serving: rain accumulated since local midnight, with one row per
     environment baseline/sensitivity. UTC timestamps are grouped by London day.
     """
     wh = (weather or {}).get("hourly", {}) or {}
-    ah = (air or {}).get("hourly", {}) or {}
     temps = wh.get("temperature_2m") or []
     hums = wh.get("relative_humidity_2m") or []
     press = wh.get("pressure_msl") or []
     winds = wh.get("wind_speed_10m") or []
     precs = wh.get("precipitation") or []
-    aqis = ah.get("european_aqi") or []
+    aq_by_time = _daqi_by_time(air)
 
     times = wh.get("time") or []
+    if aq_by_time and not set(times) & set(aq_by_time):
+        raise ValueError("air-quality and weather archive hours do not overlap")
     n = min(len(times), len(temps), len(hums), len(press), len(winds))
     source_zone = ZoneInfo((weather or {}).get("timezone", "UTC"))
     local_zone = ZoneInfo("Europe/London")
@@ -201,10 +228,11 @@ def _rows_from_archive(weather: dict, air: dict) -> np.ndarray:
         t, h, p, w = temps[i], hums[i], press[i], winds[i]
         if t is None or h is None or p is None or w is None:
             continue
-        aqi_raw = aqis[i] if i < len(aqis) else None
+        index = aq_by_time.get(times[i])
+        aq = float(index if index is not None else daqi.PLACEHOLDER_INDEX)
         for env in ENVIRONMENTS:
             rows.append([
-                float(t), float(h), _eu_aqi_to_us_scale(aqi_raw),
+                float(t), float(h), aq,
                 _water_level_proxy(env, running_rain),
                 float(w), float(p),
             ])
@@ -243,8 +271,10 @@ def fetch_archive_training_data(
         "hourly": ARCHIVE_WEATHER_HOURLY,
         "wind_speed_unit": "ms",
     }, timeout)
+    # Pollutants start a day early: the first hours' DAQI means need them.
     air = _http_get_json(ARCHIVE_AIR_URL, {
-        **common, "hourly": "european_aqi",
+        **common, "start_date": (start - timedelta(days=1)).isoformat(),
+        "hourly": AIR_POLLUTANTS_HOURLY,
     }, timeout)
 
     try:

@@ -26,7 +26,7 @@ def detector():
 
 
 def _reading(node_id: str, **over):
-    values = dict(temperature=15.0, humidity=60.0, air_quality=40.0,
+    values = dict(temperature=15.0, humidity=60.0, air_quality=2.0,
                   water_level=1.0, wind_speed=4.0, wind_chill=15.0,
                   heat_index=15.0, barometric_pressure=1013.0)
     values.update(over)
