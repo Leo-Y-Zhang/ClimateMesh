@@ -38,6 +38,10 @@ EVENTS = {
     "holdout-2024-06-03": ("2024-06-03", "2024-06-09", "Test June 2024"),
     "holdout-2024-09-02": ("2024-09-02", "2024-09-08", "Test September 2024"),
     "holdout-2024-12-02": ("2024-12-02", "2024-12-08", "Test December 2024"),
+    "holdout-2025-03-03": ("2025-03-03", "2025-03-09", "Test March 2025"),
+    "holdout-2025-06-02": ("2025-06-02", "2025-06-08", "Test June 2025"),
+    "holdout-2025-09-01": ("2025-09-01", "2025-09-07", "Test September 2025"),
+    "holdout-2025-12-01": ("2025-12-01", "2025-12-07", "Test December 2025"),
 }
 GRID_HOURLY = ("temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,"
                "wind_gusts_10m,pressure_msl,apparent_temperature")

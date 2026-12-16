@@ -1,0 +1,51 @@
+flood-2021-07-12 / grid: peak 100.0; alerts {'flood': 5, 'sensor-check': 17}; damped nodes ['HYDE-PARK', 'LEWISHAM', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 7 per-node, 2 London-wide; AI firing 73/480 (15.21%); quiet 1.67%
+  First 6 hours: peak 29.2, AI amplified 2 node-hours, alerts {}. Wrote out/replay-seed-1/flood-2021-07-12-grid.json
+flood-2021-07-12 / gauges: peak 100.0; alerts {'flood': 20, 'sensor-check': 13}; damped nodes ['HYDE-PARK', 'LEWISHAM', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 6 per-node, 2 London-wide; AI firing 79/480 (16.46%); quiet 1.67%
+  First 6 hours: peak 29.2, AI amplified 2 node-hours, alerts {}. Wrote out/replay-seed-1/flood-2021-07-12-gauges.json
+  Rain gauges: 2 used, 32 excluded; all totals, distances and exclusion reasons are in the JSON.
+  Putney Heath -> PUTNEY: 47.25 mm, peak 33.24 mm at 2021-07-12T16:00; 1.4097932123405217 km.
+  Wanstead -> ILFORD: 8.0 mm, peak 2.6 mm at 2021-07-12T17:00; 2.8970109027808504 km.
+heat-2022-07-19 / grid: peak 100.0; alerts {'heatwave': 391, 'smog': 61}; damped nodes ['DULWICH', 'REGENTS-CANAL', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 78 per-node, 4 London-wide; AI firing 503/960 (52.40%); quiet 0.00%
+  First 6 hours: peak 0.0, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/heat-2022-07-19-grid.json
+storm-2022-02-18 / grid: peak 100.0; alerts {'storm': 101}; damped nodes ['REGENTS-CANAL', 'RICHMOND-PARK', 'RIVER-WANDLE']
+  Episodes: 20 per-node, 1 London-wide; AI firing 264/480 (55.00%); quiet 0.00%
+  First 6 hours: peak 27.9, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/storm-2022-02-18-grid.json
+holdout-2023-03-06 / grid: peak 100.0; alerts {'cold': 957, 'sensor-check': 39}; damped nodes ['DULWICH', 'LEWISHAM', 'PUTNEY', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER', 'VICTORIA-PARK', 'WIMBLEDON']
+  Episodes: 100 per-node, 7 London-wide; AI firing 1249/3360 (37.17%); quiet 7.50%
+  First 6 hours: peak 100.0, AI amplified 9 node-hours, alerts {'cold': 118}. Wrote out/replay-seed-1/holdout-2023-03-06-grid.json.gz
+holdout-2023-06-05 / grid: peak 76.8; alerts {'heatwave': 13, 'smog': 197}; damped nodes ['DULWICH', 'PUTNEY', 'REGENTS-CANAL', 'RICHMOND-PARK', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 60 per-node, 4 London-wide; AI firing 766/3360 (22.80%); quiet 0.00%
+  First 6 hours: peak 11.0, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2023-06-05-grid.json.gz
+holdout-2023-09-04 / grid: peak 79.9; alerts {'heatwave': 204, 'smog': 51}; damped nodes ['DULWICH', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 103 per-node, 7 London-wide; AI firing 947/3360 (28.18%); quiet 4.17%
+  First 6 hours: peak 16.8, AI amplified 5 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2023-09-04-grid.json.gz
+holdout-2023-12-04 / grid: peak 79.9; alerts {'cold': 140}; damped nodes ['PUTNEY', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 39 per-node, 2 London-wide; AI firing 200/3360 (5.95%); quiet 5.83%
+  First 6 hours: peak 45.2, AI amplified 7 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2023-12-04-grid.json.gz
+holdout-2024-03-04 / grid: peak 79.9; alerts {'cold': 142}; damped nodes ['DULWICH', 'PUTNEY', 'REGENTS-CANAL', 'RICHMOND-PARK', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 24 per-node, 1 London-wide; AI firing 131/3360 (3.90%); quiet 0.00%
+  First 6 hours: peak 79.9, AI amplified 0 node-hours, alerts {'cold': 108}. Wrote out/replay-seed-1/holdout-2024-03-04-grid.json.gz
+holdout-2024-06-03 / grid: peak 13.3; alerts {}; damped nodes ['REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 0 per-node, 0 London-wide; AI firing 12/3360 (0.36%); quiet 0.00%
+  First 6 hours: peak 12.2, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2024-06-03-grid.json.gz
+holdout-2024-09-02 / grid: peak 50.5; alerts {}; damped nodes ['DULWICH', 'HAMPSTEAD', 'HYDE-PARK', 'LEWISHAM', 'PUTNEY', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER', 'VICTORIA-PARK']
+  Episodes: 0 per-node, 0 London-wide; AI firing 398/3360 (11.85%); quiet 0.00%
+  First 6 hours: peak 11.6, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2024-09-02-grid.json.gz
+holdout-2024-12-02 / grid: peak 64.1; alerts {'cold': 5}; damped nodes ['PUTNEY', 'REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER', 'VICTORIA-PARK']
+  Episodes: 5 per-node, 1 London-wide; AI firing 440/3360 (13.10%); quiet 0.00%
+  First 6 hours: peak 11.6, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2024-12-02-grid.json.gz
+holdout-2025-03-03 / grid: peak 79.9; alerts {'cold': 372, 'smog': 28}; damped nodes ['BRIXTON', 'DULWICH', 'HAMPSTEAD', 'PUTNEY', 'REGENTS-CANAL', 'RICHMOND-PARK', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER']
+  Episodes: 65 per-node, 6 London-wide; AI firing 1100/3360 (32.74%); quiet 65.00%
+  First 6 hours: peak 79.9, AI amplified 78 node-hours, alerts {'cold': 116}. Wrote out/replay-seed-1/holdout-2025-03-03-grid.json.gz
+holdout-2025-06-02 / grid: peak 78.0; alerts {'sensor-check': 18}; damped nodes ['DULWICH', 'HYDE-PARK', 'LEWISHAM', 'REGENTS-CANAL', 'RICHMOND-PARK', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER', 'VICTORIA-PARK']
+  Episodes: 3 per-node, 1 London-wide; AI firing 618/3360 (18.39%); quiet 0.00%
+  First 6 hours: peak 5.0, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2025-06-02-grid.json.gz
+holdout-2025-09-01 / grid: peak 100.0; alerts {'flood': 61, 'sensor-check': 9}; damped nodes ['REGENTS-CANAL', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER', 'WALTHAMSTOW', 'WIMBLEDON']
+  Episodes: 12 per-node, 3 London-wide; AI firing 465/3360 (13.84%); quiet 0.00%
+  First 6 hours: peak 10.1, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2025-09-01-grid.json.gz
+holdout-2025-12-01 / grid: peak 79.9; alerts {'cold': 106, 'sensor-check': 1}; damped nodes ['DULWICH', 'PUTNEY', 'REGENTS-CANAL', 'RICHMOND-PARK', 'RIVER-LEA', 'RIVER-WANDLE', 'THAMES-BARRIER', 'WIMBLEDON']
+  Episodes: 28 per-node, 3 London-wide; AI firing 541/3360 (16.10%); quiet 0.00%
+  First 6 hours: peak 7.9, AI amplified 0 node-hours, alerts {}. Wrote out/replay-seed-1/holdout-2025-12-01-grid.json.gz

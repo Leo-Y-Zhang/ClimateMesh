@@ -37,5 +37,9 @@
  "holdout-2024-06-03-grid.json.gz": "d3395b823b4fa8bd9df1d46c6bfafdeb5211770491998f80c1673004ee992e54",
  "holdout-2024-09-02-grid.json.gz": "b19515bc1388087a7c25a8f1a1b0fd17c1368e122059dbbbe9fcf01fbf9deb1f",
  "holdout-2024-12-02-grid.json.gz": "41adbaeb46277ab43f2c5f94c59642a83f0fc1334d50625f4ebb8202b3411568",
+ "holdout-2025-03-03-grid.json.gz": "36ec699a716289a5c199bb61dcfc2712bc120bc0e9e45c53af20579e836cb203",
+ "holdout-2025-06-02-grid.json.gz": "a13cc4589182ee2ea75794fb9f0eefa3387969c3a17cc807d8c8fda5d37f1994",
+ "holdout-2025-09-01-grid.json.gz": "ceab8a39b01a5508adeeb1aee3ccd86a367aaad47d9cc8b08507fdc41fa561a5",
+ "holdout-2025-12-01-grid.json.gz": "60fb0f0c4f75386fadd75778f0b18fc01754d901894332ad539c7342dcb36f54",
  "storm-2022-02-18-grid.json.gz": "5708ef3a9ce3d0080aa6a2cd5e494e3c034c1e1ee2cc02baa7c895965e0e3963"
 }

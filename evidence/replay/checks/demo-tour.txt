@@ -1,0 +1,18 @@
+==============================================================================
+  Climate Mesh - Demo Tour (deterministic, synthetic data, no hardware)
+==============================================================================
+  Scenario     Avg   Max  Worst node             Level     Alerts
+------------------------------------------------------------------------------
+  normal       0.0   0.2  River Wandle (Wandsworth) SAFE           0
+  flood       41.0 100.0  Regent's Canal (Little Venice) CRITICAL       4
+  heatwave    75.9 100.0  Brixton                CRITICAL      13
+  smog        79.8  97.3  Stratford              CRITICAL      18
+  storm       94.7 100.0  Brixton                CRITICAL      20
+------------------------------------------------------------------------------
+  Risk is 0-100. Every reading above is source=demo, is_simulated=True.
+==============================================================================
+
+  Sample explanation (flood, Regent's Canal (Little Venice)):
+    Flood risk rising near Regent's Canal (Little Venice). Same trend seen across 3 nearby nodes. Risk score 100/100. Main contributors: critical water level (4.8 m). Supporting factor: very high humidity (99%). Supporting factor: falling pressure (996 hPa).
+
+  RESULT: PASS (5/5 scenarios, deterministic, offline)

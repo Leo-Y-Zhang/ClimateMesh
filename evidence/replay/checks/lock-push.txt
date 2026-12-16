@@ -1,0 +1,7 @@
+$ git log -1 --format="%H %cI" dd9f2c3
+dd9f2c3d85babf2fb7afd1b8fa07d9395a91e178 2026-12-16T00:14:48Z
+$ gh api "repos/Leo-Y-Zhang/ClimateMesh/activity?ref=refs/heads/round-3-uk-standards&per_page=5" --jq '.[] | {timestamp, activity_type, after, ref}'
+{"activity_type":"branch_creation","after":"dd9f2c3d85babf2fb7afd1b8fa07d9395a91e178","ref":"refs/heads/round-3-uk-standards","timestamp":"2026-12-16T00:14:55Z"}
+First 2025 data: the four 2025 fixtures' provenance records retrieval from 2026-12-16T00:15:30.927826+00:00
+(holdout-2025-03-03) to 2026-12-16T00:15:57.206105+00:00 (holdout-2025-12-01). The 2025 UK-AIR CSVs were
+downloaded after the 2025 replays had been scored.

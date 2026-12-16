@@ -78,6 +78,15 @@ def test_recorded_quiet_hour_multiplier_alerts(event, expected):
     ("round_3", "holdout-2024-06-03", (0, 0)),
     ("round_3", "holdout-2024-09-02", (0, 0)),
     ("round_3", "holdout-2024-12-02", (0, 5)),
+    # The 2025 test weeks, scored after the round-3 lock (round 2 for context).
+    ("round_2", "holdout-2025-03-03", (327, 851)),
+    ("round_2", "holdout-2025-06-02", (10, 9)),
+    ("round_2", "holdout-2025-09-01", (52, 37)),
+    ("round_2", "holdout-2025-12-01", (0, 553)),
+    ("round_3", "holdout-2025-03-03", (0, 400)),
+    ("round_3", "holdout-2025-06-02", (10, 8)),
+    ("round_3", "holdout-2025-09-01", (52, 18)),
+    ("round_3", "holdout-2025-12-01", (0, 107)),
 ])
 def test_fixed_held_out_rule_reports_residual_alerts(stage, event, expected):
     counts = Counter(alert_class(r, stage) for h in recorded(event, stage=stage)["per_hour"]
@@ -141,8 +150,10 @@ def test_recorded_peak_is_still_detected(event, channel, hazard, peak_hour, peak
 @pytest.mark.parametrize("stage,first,critical,peak,grid_peak", [
     ("round_2", ("2021-07-12T16:00", "WARNING", 67.3), ("2021-07-12T18:00", 85.6),
      "2021-07-12T19:00", 53.4),
-    # Round 3: one hour later. Round 2's 16:00 warning leant on supporting
-    # air-quality terms (European AQI) that the UK index no longer adds.
+    # Round 3: one hour later. At 16:00 both rounds see water_sub 46.8, but
+    # round 2's 67.3 came from AI x1.27 plus a small European-AQI term; the
+    # forest trained on the UK index does not flag that hour (x1.0) and Low
+    # air adds nothing, so 16:00 stays MODERATE 51.8.
     ("round_3", ("2021-07-12T17:00", "WARNING", 71.9), ("2021-07-12T19:00", 89.9),
      "2021-07-12T23:00", 19.2),
 ])
@@ -268,3 +279,36 @@ def test_compact_gzip_is_deterministic_and_both_formats_are_readable(tmp_path):
     assert read_json(plain) == read_json(zipped) == payload
     plain.unlink()
     assert read_json(plain) == payload
+
+
+def test_locked_2025_result_as_reported():
+    """The round-3 2025 outcome, as measured after the lock (not a target)."""
+    from simulation.replay_io import alert_metrics
+    totals = Counter()
+    by_type = Counter()
+    for week in ("2025-03-03", "2025-06-02", "2025-09-01", "2025-12-01"):
+        payload = recorded(f"holdout-{week}")
+        metrics = alert_metrics(payload["per_hour"])
+        totals.update({k: metrics[k] for k in ("alert_hours", "node_episodes", "london_episodes")})
+        by_type.update(payload["summary"]["alerts_by_type"])
+    assert dict(totals) == {"alert_hours": 595, "node_episodes": 108, "london_episodes": 13}
+    assert dict(by_type) == {"cold": 478, "flood": 61, "smog": 28, "sensor-check": 28}
+
+
+def test_measured_daqi_summary_reconciles_with_its_days():
+    """Every confusion count in measured-daqi.json is recomputable from its own day rows."""
+    from scripts.measured_daqi import SITES, THRESHOLDS, confusion
+    summary = read_json(ROOT / "evidence" / "replay" / "measured-daqi.json")
+    assert set(summary["sites"]) == set(SITES)
+    assert "Open Government Licence" in summary["licence"]
+    days = summary["days"]
+    assert Counter(d["set"] for d in days) == {"development": 60, "test_2025": 28}
+    for subset, by_threshold in summary["confusion"].items():
+        chosen = [d for d in days if d["set"] == subset]
+        for name, threshold in THRESHOLDS.items():
+            for label in ("all_sites", "background"):
+                for stage in ("round_2", "round_3"):
+                    assert by_threshold[name][label][stage] == confusion(chosen, label, stage, threshold)
+    for day in days:
+        indices = [s["index"] for s in day["sites"].values()]
+        assert day["measured"]["all_sites"] == max(indices)
