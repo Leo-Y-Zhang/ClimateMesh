@@ -119,7 +119,7 @@ def test_replay_offline_and_byte_identical(monkeypatch, tmp_path, event, variant
     assert read_json(committed) == one
 
 
-def test_gauge_selection_and_utc_to_bst():
+def test_gauge_selection_and_hour_labels():
     data = fixture("flood-2021-07-12")
     overrides, reports = select_gauges(data)
     for gauge, report in zip(data["gauges"], reports):
@@ -135,6 +135,7 @@ def test_gauge_selection_and_utc_to_bst():
              "readings": [{"t_utc": "2021-07-12T14:15:00", "mm": 2.0, "quality": "Good"}]}
     test = {"hours": data["hours"], "gauges": [gauge]}
     overrides, reports = select_gauges(test)
+    # 14:15 UTC closes a quarter of the hour ending 15:00 UTC, the grid's label 15:00.
     assert overrides[node["node_id"]][15] == 2.0
     assert reports[0]["used"]
     bad = copy.deepcopy(test)

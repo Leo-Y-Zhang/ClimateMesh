@@ -6,6 +6,7 @@ hours complete the 24-hour and 8-hour means before the first replayed hour.
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -67,7 +68,7 @@ class HistoryAdapter(SensorAdapter):
                 wind_chill = min(apparent, temp) if temp < 12 else temp
                 heat_index = max(apparent, temp) if temp >= 26 else temp
             rain = self.rain_override.get(node["node_id"], data["precipitation"])
-            total = sum(rain[day_start:i + 1])
+            total = math.fsum(rain[day_start:i + 1])  # exactly rounded on every Python version
             env = node["environment"]
             readings.append(make_reading(
                 node, temperature=temp, humidity=humidity,

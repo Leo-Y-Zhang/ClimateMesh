@@ -150,11 +150,13 @@ def test_recorded_peak_is_still_detected(event, channel, hazard, peak_hour, peak
 @pytest.mark.parametrize("stage,first,critical,peak,grid_peak", [
     ("round_2", ("2021-07-12T16:00", "WARNING", 67.3), ("2021-07-12T18:00", 85.6),
      "2021-07-12T19:00", 53.4),
-    # Round 3: one hour later. At 16:00 both rounds see water_sub 46.8, but
-    # round 2's 67.3 came from AI x1.27 plus a small European-AQI term; the
-    # forest trained on the UK index does not flag that hour (x1.0) and Low
-    # air adds nothing, so 16:00 stays MODERATE 51.8.
-    ("round_3", ("2021-07-12T17:00", "WARNING", 71.9), ("2021-07-12T19:00", 89.9),
+    # Round 3: one hour later. Round 2's 16:00 WARNING 67.3 (water_sub 46.8)
+    # came from AI x1.27 plus a small European-AQI term; the forest trained on
+    # the UK index does not flag that hour (x1.0) and Low air adds nothing, so
+    # 16:00 stays MODERATE. Round 3.1's aligned gauge hours (31.29 mm in the
+    # hour labelled 16:00) give water_sub 51.1 there: MODERATE 56.1, and 73.1
+    # and 90.9 below, at the same hours as before the alignment.
+    ("round_3", ("2021-07-12T17:00", "WARNING", 73.1), ("2021-07-12T19:00", 90.9),
      "2021-07-12T23:00", 19.2),
 ])
 def test_putney_heath_measured_rain_outcome(stage, first, critical, peak, grid_peak):

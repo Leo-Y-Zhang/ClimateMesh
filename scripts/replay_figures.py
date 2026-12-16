@@ -177,11 +177,11 @@ def flood_hero(out):
         ax.bar(times, observed, width=0.032, color=ORANGE, label="Measured EA gauge")
         ax.plot(times, rain, color=BLUE, marker="o", ms=3, label="Nearest node's grid cell")
         ax.set_ylabel("Rain (mm/hour)")
-        ax.set_title(f"{report['label']}: gauge {report['window_total_mm']:g} mm in local window; "
+        ax.set_title(f"{report['label']}: gauge {report['window_total_mm']:g} mm in replay window; "
                      f"grid {sum(rain):.1f} mm", loc="left", fontsize=10)
         ax.legend(fontsize=8, loc="upper left")
         ax.text(0.99, 0.88, f"UTC-day gauge total: {report['total_mm']:g} mm\n"
-                "00:00 unobserved (UTC request boundary)",
+                f"00:00 holds {report['readings_per_hour'][0]} of 4 quarter-hours (UTC request boundary)",
                 transform=ax.transAxes, ha="right", va="top", fontsize=7)
     node = putney["nearest_node"]
     axes[2].plot(times, series(gauges, node, "score"), color=ORANGE, lw=2, label="Gauge-fed risk")
@@ -198,7 +198,7 @@ def flood_hero(out):
     wetter, drier = sorted((putney, mitcham), key=lambda g: g["window_total_mm"], reverse=True)
     ratio = wetter["window_total_mm"] / drier["window_total_mm"]
     title = (f"{wetter['label']} recorded {ratio:.0f} times {drier['label']}'s rain\n"
-             f"Available local window: {wetter['window_total_mm']:g} mm versus "
+             f"Replay window: {wetter['window_total_mm']:g} mm versus "
              f"{drier['window_total_mm']:g} mm · 12 July 2021")
     finish(fig, axes, title, out / "figures" / f"{event}-hero.png", gauges=True)
 
