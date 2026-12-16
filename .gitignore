@@ -32,6 +32,11 @@ ai/_archive_cache.json
 # Vernier GDX helper module (downloaded by setup_pi.sh on the Pi)
 /gdx/
 
+# Leaf node: Wi-Fi password and calibration (copy config.example.py), and the
+# status the engine writes for the dashboard
+firmware/leaf_node/config.py
+data/leaf_status.json
+
 # OS / editor cruft
 .DS_Store
 .idea/
