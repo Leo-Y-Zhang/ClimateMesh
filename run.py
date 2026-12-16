@@ -9,7 +9,9 @@ Operating modes
     demo         Deterministic, polished, screenshot-ready scenario data
     api          Live Open-Meteo data; warns and falls back to simulation if offline
     hardware     Physical Vernier sensor over a simulated mesh; falls back if absent
-    auto         Detect hardware -> else API -> else simulation
+    leaf         Pico W leaf node (docs/leaf_node.md) over the live API mesh
+    leaf-bench   Pico W leaf node over the digital twin, for a live demo
+    auto         Detect hardware -> else API -> else simulation (plus a configured leaf)
 
 Examples
 --------
@@ -17,6 +19,8 @@ Examples
     python run.py --mode demo --scenario flood
     python run.py --mode demo --scenario flood --judge-mode
     python run.py --mode api
+    python run.py --mode leaf
+    python run.py --mode leaf-bench --judge-mode
     python run.py --mode auto
     python run.py --mode demo --scenario heatwave --once   # one cycle, for CI
 """
@@ -167,9 +171,15 @@ async def _cleanup_loop():
         clear_old_data(minutes=30)
 
 
+def loop_interval(adapter, source: str) -> float:
+    """Seconds between reads: an adapter may set its own (the leaf node polls
+    every 2 s and asks the live API only once a minute itself)."""
+    return getattr(adapter, "poll_interval_s", None) or (60.0 if source == "api" else 2.0)
+
+
 async def main_async(args, adapter, detector, source: str, notes: list[str]):
     scenario = args.scenario or "normal"
-    interval = 60.0 if source == "api" else 2.0
+    interval = loop_interval(adapter, source)
     _banner(args.mode, scenario, args.judge_mode, source, notes)
     print("[System] Open the dashboard in another terminal:")
     print("         python -m streamlit run dashboard/app.py")
@@ -187,7 +197,8 @@ async def main_async(args, adapter, detector, source: str, notes: list[str]):
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Climate Mesh launcher")
     p.add_argument("--mode", default="simulation",
-                   choices=["simulation", "demo", "api", "hardware", "auto"],
+                   choices=["simulation", "demo", "api", "hardware", "leaf", "leaf-bench",
+                            "auto"],
                    help="data source mode (default: simulation)")
     p.add_argument("--scenario", default="normal", choices=list(SCENARIOS),
                    help="demo scenario (default: normal)")

@@ -159,6 +159,21 @@ Vernier Go Direct Weather sensor is connected over USB, that node switches to
 "digital twin" for the same location. See
 [docs/hardware_integration_plan.md](docs/hardware_integration_plan.md).
 
+## Leaf node (Raspberry Pi Pico W)
+
+A first low-cost physical node: a Pico W or Pico 2 W with an ultrasonic sensor
+for standing-water depth and a tipping-bucket rain gauge, serving its latest
+reading as JSON over Wi-Fi. The hub polls it (`python run.py --mode leaf`;
+`--mode leaf-bench` puts it over the digital twin for a live demo, and `auto`
+adds it when one is configured), checks every answer strictly, and lets it stand
+in for one node. That node's water level is the larger of the leaf's rain,
+through the same proxy the recorded-event replay uses, and its measured depth on
+the site's own scale. It is labelled Physical Sensor only while a fresh, valid
+answer is behind it. Written and tested in software before the parts arrived,
+with stand-ins for the Pico; not yet run on the real parts. Wiring, flashing,
+calibration and a ruler check: [docs/leaf_node.md](docs/leaf_node.md); the
+3-minute judging demo: [docs/leaf_node_demo.md](docs/leaf_node_demo.md).
+
 ---
 
 ## Quick start (any computer)
