@@ -1,0 +1,203 @@
+{
+  "protocol": "rain-gap",
+  "version": 1,
+  "declared": "2026-12-16",
+  "status": "Declared before the scored data were fetched, and committed and pushed on its own. The analysis reads every threshold below from this file.",
+  "question": "In clock hours when an Environment Agency tipping-bucket rain gauge in and around Greater London measured intense rain, how much rain did the public modelled grid show for the grid cell containing that gauge? And, so the answer cannot be one-sided, how often did the grid show heavy rain while the gauge stayed dry?",
+  "seen_before_declaring": [
+    "API documentation for the EA Hydrology API and for the Open-Meteo archive and historical-forecast APIs.",
+    "The EA Hydrology rainfall station list (metadata only), used to freeze the gauge set below.",
+    "EA 15-minute and daily rainfall at three gauges (Heathrow Airport, Putney Heath, Wanstead) for calendar year 2020, outside the study period, to settle the timestamp convention.",
+    "The repository's 12 July 2021 replay fixture (34 EA gauges for that UTC day and the Open-Meteo grid at the 20 nodes), which motivated the study, and one Open-Meteo request for that day at the PUTNEY node showing that models=ecmwf_ifs returns the fixture's values exactly.",
+    "Open-Meteo UKV 2 km temperature (not rainfall) at one gauge for 28 February to 2 March 2022, to confirm when that archive starts.",
+    "No other rainfall value inside the study period."
+  ],
+  "period": {
+    "timezone": "UTC",
+    "hour_label": "the end of the hour",
+    "first_hour_end": "2021-01-01T01:00:00Z",
+    "last_hour_end": "2026-01-01T00:00:00Z",
+    "hours": 43824,
+    "why": "Five complete calendar years (1 January 2021 to 31 December 2025, 1,826 days) cover five summers of convective storms. The cost was checked first: one EA request per gauge per year returns about 35,000 rows, under the API's 100,000-row default limit, so the study needs 165 EA requests made one at a time plus one Open-Meteo request per gauge and model."
+  },
+  "gauges": {
+    "station_list_url": "https://environment.data.gov.uk/hydrology/id/stations.json?observedProperty=rainfall&lat=51.5070&long=-0.1280&dist=40&_limit=500",
+    "station_list_note": "The API's dist parameter has no documented unit (dist=40 returned stations up to 63 km away), so the query is only a generous pre-filter; the distance rule below decides inclusion.",
+    "centre": {
+      "name": "the project's central London point (the CENTRAL-LDN node and the AI archive point)",
+      "lat": 51.507,
+      "lon": -0.128
+    },
+    "radius_km": 25.0,
+    "distance": "great-circle distance, config.nodes.haversine_km (R = 6371.0 km)",
+    "measure_suffix": "-rainfall-t-900-mm-qualified",
+    "rule": "Every station in the list that has a 15-minute rainfall total measure and lies within 25.0 km of the centre, open or closed. A station contributes only the hours for which it has valid data.",
+    "why_25_km": "25 km covers most of Greater London and reproduces, less one station (Dartford, 25.4 km), the 34-gauge set returned by the station query the replay already uses.",
+    "frozen": "Applying the rule on 2026-12-16 gave the 33 stations below. The study uses exactly this list; if the live list differs at fetch time, the difference is reported and this list still wins.",
+    "measure_base_url": "https://environment.data.gov.uk/hydrology/id/measures/",
+    "stations": [
+      {"label": "Holland Park", "reference": "246424TP", "station_guid": "72bf626d-8710-47ca-8a5c-464388561754", "lat": 51.501467, "lon": -0.205419, "distance_km": 5.394, "date_opened": "1989-01-01", "date_closed": null, "measure": "72bf626d-8710-47ca-8a5c-464388561754-rainfall-t-900-mm-qualified"},
+      {"label": "Deptford", "reference": "289102TP", "station_guid": "03963e57-c237-40d7-bde8-f917e116dd49", "lat": 51.476673, "lon": -0.017659, "distance_km": 8.35, "date_opened": "1989-01-01", "date_closed": null, "measure": "03963e57-c237-40d7-bde8-f917e116dd49-rainfall-t-900-mm-qualified"},
+      {"label": "Putney Heath", "reference": "287283TP", "station_guid": "0d315e9c-5acc-4cc6-a417-8d748084a8e4", "lat": 51.449456, "lon": -0.224413, "distance_km": 9.248, "date_opened": "1989-01-01", "date_closed": null, "measure": "0d315e9c-5acc-4cc6-a417-8d748084a8e4-rainfall-t-900-mm-qualified"},
+      {"label": "Hornsey", "reference": "245176TP", "station_guid": "2c82da88-6688-4bf2-bfb6-4597a6ee35ad", "lat": 51.59188, "lon": -0.116695, "distance_km": 9.471, "date_opened": "1989-01-01", "date_closed": null, "measure": "2c82da88-6688-4bf2-bfb6-4597a6ee35ad-rainfall-t-900-mm-qualified"},
+      {"label": "Norwood", "reference": "288092TP", "station_guid": "ad5df79a-edad-4a84-bc68-515bca680038", "lat": 51.421446, "lon": -0.108952, "distance_km": 9.604, "date_opened": "2003-03-02", "date_closed": null, "measure": "ad5df79a-edad-4a84-bc68-515bca680038-rainfall-t-900-mm-qualified"},
+      {"label": "Mitcham", "reference": "287946TP", "station_guid": "821f835f-2ec5-4fc1-9ff0-f1a42e3ff873", "lat": 51.415955, "lon": -0.162865, "distance_km": 10.408, "date_opened": "1995-03-25", "date_closed": null, "measure": "821f835f-2ec5-4fc1-9ff0-f1a42e3ff873-rainfall-t-900-mm-qualified"},
+      {"label": "Brent", "reference": "246847TP", "station_guid": "b4a35eb9-5895-4469-92da-e0be6c1a904c", "lat": 51.569045, "lon": -0.257909, "distance_km": 11.328, "date_opened": "1989-01-01", "date_closed": "2022-04-19", "measure": "b4a35eb9-5895-4469-92da-e0be6c1a904c-rainfall-t-900-mm-qualified"},
+      {"label": "Chalk Bridge Sluice", "reference": null, "station_guid": "65f89cf9-1a2a-47f4-ab0a-f183294a2b30", "lat": 51.604204, "lon": -0.042204, "distance_km": 12.329, "date_opened": "2019-04-02", "date_closed": null, "measure": "65f89cf9-1a2a-47f4-ab0a-f183294a2b30-rainfall-t-900-mm-qualified"},
+      {"label": "The Avenue North", "reference": "380002TP", "station_guid": "9e7b5b83-246b-4f55-b094-fbb3c30447db", "lat": 51.571969, "lon": -0.289818, "distance_km": 13.321, "date_opened": "2020-12-10", "date_closed": null, "measure": "9e7b5b83-246b-4f55-b094-fbb3c30447db-rainfall-t-900-mm-qualified"},
+      {"label": "Wanstead", "reference": "239374TP", "station_guid": "ce0ea187-2e41-4bc6-8455-c7898a1f3cdb", "lat": 51.575203, "lon": 0.041178, "distance_km": 13.943, "date_opened": "1991-06-01", "date_closed": null, "measure": "ce0ea187-2e41-4bc6-8455-c7898a1f3cdb-rainfall-t-900-mm-qualified"},
+      {"label": "Beckenham College", "reference": null, "station_guid": "bb3f6cc2-1a9d-4f20-9012-79a612ba20a2", "lat": 51.398639, "lon": -0.025419, "distance_km": 13.99, "date_opened": "2011-04-22", "date_closed": null, "measure": "bb3f6cc2-1a9d-4f20-9012-79a612ba20a2-rainfall-t-900-mm-qualified"},
+      {"label": "Beddington", "reference": "287864TP", "station_guid": "b6516d65-f9ca-4ad7-9c26-9c583bfc8f64", "lat": 51.380391, "lon": -0.135635, "distance_km": 14.088, "date_opened": "1989-01-01", "date_closed": null, "measure": "b6516d65-f9ca-4ad7-9c26-9c583bfc8f64-rainfall-t-900-mm-qualified"},
+      {"label": "Gascoigne Road", "reference": "239579TP", "station_guid": "fff07329-3df5-45bc-915a-6e7274ece1f8", "lat": 51.527484, "lon": 0.085365, "distance_km": 14.938, "date_opened": "1990-01-01", "date_closed": null, "measure": "fff07329-3df5-45bc-915a-6e7274ece1f8-rainfall-t-900-mm-qualified"},
+      {"label": "Hogsmill", "reference": "286392TP", "station_guid": "a04aa8e8-45a2-4d8d-9983-7a55330693b0", "lat": 51.400976, "lon": -0.284084, "distance_km": 15.999, "date_opened": "1989-01-01", "date_closed": null, "measure": "a04aa8e8-45a2-4d8d-9983-7a55330693b0-rainfall-t-900-mm-qualified"},
+      {"label": "Allenby", "reference": null, "station_guid": "e2930eb0-1214-4099-825c-aed997650310", "lat": 51.527607, "lon": -0.369141, "distance_km": 16.842, "date_opened": "2018-06-27", "date_closed": null, "measure": "e2930eb0-1214-4099-825c-aed997650310-rainfall-t-900-mm-qualified"},
+      {"label": "Cheam", "reference": "287141TP", "station_guid": "64359f1a-fa0b-4a27-b810-d54658d0a610", "lat": 51.362202, "lon": -0.210839, "distance_km": 17.094, "date_opened": "1983-12-31", "date_closed": null, "measure": "64359f1a-fa0b-4a27-b810-d54658d0a610-rainfall-t-900-mm-qualified"},
+      {"label": "Stanmore", "reference": "246726TP", "station_guid": "42d5dd4d-772f-4d26-abdf-22a956777afd", "lat": 51.609993, "lon": -0.313823, "distance_km": 17.21, "date_opened": "1993-06-10", "date_closed": null, "measure": "42d5dd4d-772f-4d26-abdf-22a956777afd-rainfall-t-900-mm-qualified"},
+      {"label": "Danson Park", "reference": "291477TP", "station_guid": "48d0beea-7183-45d6-a8c7-cdee797a3c53", "lat": 51.459139, "lon": 0.112003, "distance_km": 17.451, "date_opened": "1989-11-01", "date_closed": null, "measure": "48d0beea-7183-45d6-a8c7-cdee797a3c53-rainfall-t-900-mm-qualified"},
+      {"label": "Luxborough Lane", "reference": "540001RG", "station_guid": "f865641b-593a-4219-8e81-0cb66885d4e1", "lat": 51.615215, "lon": 0.054875, "distance_km": 17.453, "date_opened": "2014-08-05", "date_closed": null, "measure": "f865641b-593a-4219-8e81-0cb66885d4e1-rainfall-t-900-mm-qualified"},
+      {"label": "Purley Oaks", "reference": "287722TP", "station_guid": "bfad52d4-a4dd-43c9-a162-2f79bdbc71f7", "lat": 51.34396, "lon": -0.10416, "distance_km": 18.204, "date_opened": "1991-09-10", "date_closed": null, "measure": "bfad52d4-a4dd-43c9-a162-2f79bdbc71f7-rainfall-t-900-mm-qualified"},
+      {"label": "Crossness", "reference": "290007TP", "station_guid": "f5fc1678-555b-4d8f-82fa-9a07a9da0987", "lat": 51.505815, "lon": 0.137592, "distance_km": 18.382, "date_opened": "1989-01-01", "date_closed": null, "measure": "f5fc1678-555b-4d8f-82fa-9a07a9da0987-rainfall-t-900-mm-qualified"},
+      {"label": "Pinner Cemetery", "reference": "247281TP", "station_guid": "521241a8-deac-47b5-bcd5-e3420f00ed8c", "lat": 51.591067, "lon": -0.369338, "distance_km": 19.127, "date_opened": "1991-05-01", "date_closed": null, "measure": "521241a8-deac-47b5-bcd5-e3420f00ed8c-rainfall-t-900-mm-qualified"},
+      {"label": "New Addington", "reference": "288504TP", "station_guid": "2eed6df0-bf20-473d-b361-bbe6ff0bd85b", "lat": 51.349605, "lon": 0.008704, "distance_km": 19.903, "date_opened": "2001-06-11", "date_closed": null, "measure": "2eed6df0-bf20-473d-b361-bbe6ff0bd85b-rainfall-t-900-mm-qualified"},
+      {"label": "Bexley", "reference": "E15500", "station_guid": "5d8e2e64-c441-4fc6-90fc-c6fc9edfc98b", "lat": 51.434387, "lon": 0.135536, "distance_km": 19.96, "date_opened": "2003-06-21", "date_closed": null, "measure": "5d8e2e64-c441-4fc6-90fc-c6fc9edfc98b-rainfall-t-900-mm-qualified"},
+      {"label": "Raf Northolt", "reference": "247344TP", "station_guid": "62a067ad-54c1-4a8c-bf8a-446cbbcc7e2e", "lat": 51.548646, "lon": -0.416907, "distance_km": 20.516, "date_opened": "1991-10-28", "date_closed": null, "measure": "62a067ad-54c1-4a8c-bf8a-446cbbcc7e2e-rainfall-t-900-mm-qualified"},
+      {"label": "Epping Forest", "reference": "239258TP", "station_guid": "a143fc2b-c1eb-4218-a8b1-f58342d58bdc", "lat": 51.663866, "lon": 0.041372, "distance_km": 21.004, "date_opened": "1989-05-12", "date_closed": null, "measure": "a143fc2b-c1eb-4218-a8b1-f58342d58bdc-rainfall-t-900-mm-qualified"},
+      {"label": "Orpington", "reference": "291241TP", "station_guid": "03c27c97-917a-4970-8440-47db18a36c2c", "lat": 51.36746, "lon": 0.094722, "distance_km": 21.888, "date_opened": "1990-01-01", "date_closed": null, "measure": "03c27c97-917a-4970-8440-47db18a36c2c-rainfall-t-900-mm-qualified"},
+      {"label": "How Green", "reference": "287451TP", "station_guid": "9d2a5f0e-dfe9-4806-8ea2-8132ed0a639a", "lat": 51.308012, "lon": -0.160866, "distance_km": 22.244, "date_opened": "1989-01-01", "date_closed": null, "measure": "9d2a5f0e-dfe9-4806-8ea2-8132ed0a639a-rainfall-t-900-mm-qualified"},
+      {"label": "Heathrow Airport", "reference": "247540TP", "station_guid": "b35b1e8e-4514-4626-9a3a-effb080121d1", "lat": 51.4792, "lon": -0.45062, "distance_km": 22.548, "date_opened": "2003-07-01", "date_closed": null, "measure": "b35b1e8e-4514-4626-9a3a-effb080121d1-rainfall-t-900-mm-qualified"},
+      {"label": "Havering Bower", "reference": "000180TP", "station_guid": "b92a6557-b755-406f-9be0-c656e904069d", "lat": 51.619595, "lon": 0.168794, "distance_km": 24.034, "date_opened": "1997-06-25", "date_closed": null, "measure": "b92a6557-b755-406f-9be0-c656e904069d-rainfall-t-900-mm-qualified"},
+      {"label": "North Mymms", "reference": "276316TP", "station_guid": "5b6746aa-c76a-4ea2-8903-5aa5bb759035", "lat": 51.718271, "lon": -0.217261, "distance_km": 24.287, "date_opened": "1995-03-09", "date_closed": null, "measure": "5b6746aa-c76a-4ea2-8903-5aa5bb759035-rainfall-t-900-mm-qualified"},
+      {"label": "Darnicle Hill", "reference": "244569TP", "station_guid": "395e4729-6777-4ea6-904b-a90ba6f4d643", "lat": 51.72498, "lon": -0.09527, "distance_km": 24.343, "date_opened": "1989-06-14", "date_closed": null, "measure": "395e4729-6777-4ea6-904b-a90ba6f4d643-rainfall-t-900-mm-qualified"},
+      {"label": "Radlett", "reference": "277407TP", "station_guid": "bec536ea-569e-4f57-ad97-a5855545e985", "lat": 51.686941, "lon": -0.341143, "distance_km": 24.841, "date_opened": "1998-01-01", "date_closed": null, "measure": "bec536ea-569e-4f57-ad97-a5855545e985-rainfall-t-900-mm-qualified"}
+    ]
+  },
+  "gauge_data": {
+    "label": "measured gauge",
+    "source": "EA Hydrology API, 15-minute rainfall totals (the qualified series)",
+    "licence": "Open Government Licence v3.0",
+    "attribution": "Contains Environment Agency data",
+    "request": "{measure_base_url}{measure}/readings.csv with mineq-date=YYYY-01-01, max-date=(YYYY+1)-01-01 and _limit=100000: one request per gauge per calendar year 2021 to 2025. The 2025 request uses max-date=2026-01-02 so the reading stamped 2026-01-01T00:00:00 is included. A response of 100,000 rows is treated as truncated and fails the fetch.",
+    "politeness": "One request in flight at a time (the API's own guidance), a pause between requests, up to four attempts with backoff, and a local cache so nothing is downloaded twice.",
+    "timestamps": "UTC; each 15-minute value is the total for the 15 minutes ending at its timestamp.",
+    "timestamp_evidence": "In 2020 data (outside the period) at Heathrow Airport, Putney Heath and Wanstead, every day had exactly 96 readings, including both clock-change days, so stamps do not follow BST. On all 90 days where the two conventions give different sums, the EA daily total (09:00 to 08:59) equals the sum of the values stamped 09:15 to 09:00 the next day and never the sum of those stamped 09:00 to 08:45.",
+    "hour_rule": "The gauge hour ending at T is the sum of the four values stamped T-45 min, T-30 min, T-15 min and T, rounded to 0.001 mm. This is the same hour as Open-Meteo's preceding-hour sum labelled T.",
+    "statuses": {
+      "G": "good: all four values present and every quality flag Good",
+      "S": "complete, at least one flag Suspect",
+      "U": "complete, at least one flag Unchecked and none Suspect",
+      "E": "complete, at least one flag Estimated and none Suspect or Unchecked",
+      "X": "complete but at least one flag outside the five documented values; excluded from both samples",
+      "M": "incomplete: fewer than four usable values (a reading absent from the response, flagged Missing, without a value, or a timestamp repeated with different values)"
+    },
+    "quality_primary": ["Good"],
+    "quality_sensitivity": ["Good", "Estimated", "Suspect", "Unchecked"],
+    "quality_definitions": "From the EA Hydrology Data Explorer help: Good = the data has been manually inspected and there are no obvious or known data issues; Estimated = a manual change has been made to the data with confidence; Suspect = a change cannot be made but the data is felt to be inaccurate; Unchecked = raw input data that has not been inspected manually; Missing = data has been deleted or never arrived in the archive.",
+    "gaps": "An incomplete hour is excluded and counted, never treated as zero rain: a gap is not a dry hour.",
+    "completeness_field": "Recorded and counted but not used to exclude hours. Its meaning for 15-minute totals is undocumented, and in 2020 it marks every Putney Heath reading from August onwards as Incomplete, including Good readings with rain in them."
+  },
+  "grid": {
+    "label": "modelled grid",
+    "value": "Open-Meteo hourly precipitation: the documented sum over the preceding hour, labelled by the hour's end, stored at 0.1 mm precision.",
+    "cell": "Each gauge's own coordinates are requested with cell_selection=nearest, so the returned latitude and longitude identify the grid cell containing the gauge. Gauges that return the same cell share one series, and those series must be identical.",
+    "missing": "A null grid value excludes that gauge-hour; the count is reported.",
+    "licence": "CC BY 4.0",
+    "attribution": "Weather data by Open-Meteo.com",
+    "primary": {
+      "id": "ifs9",
+      "name": "ECMWF IFS 9 km",
+      "description": "The model the project's replays use: for the replay's own 12 July 2021 fixture day, models=ecmwf_ifs returns exactly the default best-match values. Open-Meteo documents ECMWF IFS as 9 km, hourly, 2017 to present.",
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "params": {"models": "ecmwf_ifs", "hourly": "precipitation", "timezone": "GMT", "cell_selection": "nearest", "start_date": "2021-01-01", "end_date": "2026-01-01"},
+      "first_hour_end": "2021-01-01T01:00:00Z"
+    },
+    "secondary": {
+      "id": "ukv2",
+      "name": "Met Office UKV 2 km",
+      "description": "A finer, convection-permitting model, reported separately and never pooled with the primary. Open-Meteo's historical-forecast archive stitches together the first hours of successive model runs and starts on 1 March 2022, so this model is compared only on hours ending 2022-03-01T01:00:00Z or later.",
+      "url": "https://historical-forecast-api.open-meteo.com/v1/forecast",
+      "params": {"models": "ukmo_uk_deterministic_2km", "hourly": "precipitation", "timezone": "GMT", "cell_selection": "nearest", "start_date": "2022-03-01", "end_date": "2026-01-01"},
+      "first_hour_end": "2022-03-01T01:00:00Z"
+    }
+  },
+  "events": {
+    "unit": "gauge-hour: one gauge in one clock hour",
+    "thresholds_mm": [10.0, 20.0, 30.0],
+    "rule": "the gauge hour total is at least the threshold",
+    "thirty_mm": "30 mm in one hour was the one-hour threshold of the Extreme Rainfall Alert service that the Environment Agency and the Met Office launched in 2008, later run by the Flood Forecasting Centre; the Met Office still cites 30 mm in an hour as the usual flash-flood trigger.",
+    "event_day": "the UTC date on which the hour began (T - 1 h)"
+  },
+  "metrics": {
+    "grid_low_mm": 5.0,
+    "headline": {
+      "threshold_mm": 20.0,
+      "sample": "primary",
+      "model": "ifs9",
+      "statement": "Among gauge-hours of at least 20 mm with all four readings Good, the share in which the ECMWF IFS 9 km cell containing the gauge showed less than 5.0 mm in the same hour, with a 95% interval from resampling event days."
+    },
+    "per_event_hour": ["gauge_mm", "grid_mm in the same hour", "grid_max_mm over T-1 h, T and T+1 h", "ratio = grid_mm / gauge_mm (grid as a share of gauge)", "difference = gauge_mm - grid_mm"],
+    "per_threshold": [
+      "n gauge-hours, distinct clock hours, distinct event days and distinct gauges",
+      "share with grid < 5.0 mm in the same hour",
+      "share with grid < 5.0 mm in every hour from T-1 h to T+1 h",
+      "distributions of gauge mm, grid mm, ratio and difference"
+    ],
+    "distribution": {
+      "statistics": ["n", "mean", "min", "p10", "p25", "p50", "p75", "p90", "max"],
+      "percentiles": [10, 25, 50, 75, 90],
+      "percentile_method": "linear interpolation (numpy default)"
+    },
+    "timing_tolerance_hours": 1,
+    "contingency": {
+      "thresholds_mm": [10.0, 20.0, 30.0],
+      "population": "every primary-sample gauge-hour with a grid value",
+      "cells": "both >= T; gauge only; grid only; neither",
+      "scores": "hit rate = both / (gauge >= T); frequency bias = (grid >= T) / (gauge >= T); false-alarm ratio = grid only / (grid >= T)"
+    },
+    "reverse": {
+      "grid_thresholds_mm": [5.0, 10.0, 20.0],
+      "gauge_dry_mm": 0.0,
+      "gauge_near_dry_mm": 1.0,
+      "gauge_mirror_mm": 5.0,
+      "report": "Among primary-sample gauge-hours with grid >= each threshold: n, and the shares with gauge = 0 mm (no rain recorded), gauge < 1.0 mm, and gauge < 5.0 mm (the mirror image of the headline)."
+    },
+    "bootstrap": {
+      "unit": "event day",
+      "resamples": 10000,
+      "seed": 20261216,
+      "interval": 0.95,
+      "method": "percentile interval; resample event days with replacement and recompute the pooled share"
+    },
+    "per_gauge": "For each gauge: hours by status, gauge-hours at or above each threshold, and how many of those the grid showed as < 5.0 mm.",
+    "putney": "Putney Heath on UTC day 2021-07-12: every gauge-hour of at least 10 mm with its grid values, and where its grid share falls among all gauge-hours of at least 20 mm."
+  },
+  "sensitivity": [
+    {"id": "quality", "what": "The same metrics on all complete gauge-hours whatever their documented quality flag (Good, Estimated, Suspect, Unchecked)."},
+    {"id": "without-2021-07-12", "what": "The headline and threshold metrics with every hour that began on UTC day 2021-07-12 removed, because that day motivated the study.", "exclude_event_days": ["2021-07-12"]},
+    {"id": "timing", "what": "Grid < 5.0 mm in every hour from T-1 h to T+1 h, in case the model or the hour boundary moves a burst into a neighbouring hour."},
+    {"id": "ukv2", "what": "The secondary model on its own period, alongside ECMWF IFS on exactly the same gauge-hours."}
+  ],
+  "outputs": {
+    "derived_hourly": "evidence/rain-gap/hourly.json.gz",
+    "event_hours": "evidence/rain-gap/event_hours.csv",
+    "summary": "evidence/rain-gap/summary.json",
+    "report": "evidence/rain-gap/report.md",
+    "figures": {
+      "evidence/rain-gap/figures/gauge-vs-grid.png": "Measured gauge against modelled grid (ECMWF IFS 9 km) for every primary-sample gauge-hour of at least 10 mm; log axes, the 1:1 line, the 5 mm grid line and the 20 and 30 mm gauge lines.",
+      "evidence/rain-gap/figures/grid-share.png": "Grid as a share of gauge for gauge-hours of at least 10, 20 and 30 mm (ECMWF IFS 9 km, primary sample)."
+    },
+    "manifest": "evidence/rain-gap/sha256.json",
+    "raw_cache": "out/rain-gap-cache/ (git-ignored)"
+  },
+  "commitments": [
+    "Thresholds, gauge set, hour alignment, quality rule, models and metrics are frozen by this file and do not change after the data are seen.",
+    "Every number is reported whatever it shows, including results that weaken the project's claim.",
+    "Any departure forced by the data or the services (a failed download, a changed station list, a model gap) is listed under Deviations in the report, with its reason.",
+    "summary.json records this file's sha256, and the tests check it against the committed protocol."
+  ],
+  "not_tested": [
+    "Radar rainfall products (about 1 km), a different public data source.",
+    "Whether the model put the storm in a neighbouring cell: only the cell containing the gauge is compared.",
+    "Sub-hourly peaks, and storms split across two clock hours (the timing sensitivity covers part of this).",
+    "Gauge undercatch in wind and other gauge errors beyond the EA quality flags."
+  ]
+}

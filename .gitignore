@@ -25,6 +25,9 @@ evidence/replay/*
 !evidence/replay/held-out-alerts.csv.gz
 !evidence/replay/round-1/
 !evidence/replay/checks/
+# Rain-gap study: protocol, derived tables, summary, report and figures
+# (raw downloads stay in the git-ignored out/rain-gap-cache/).
+!evidence/rain-gap/
 
 # Cached Open-Meteo historical archive training data (offline-friendly repeat runs)
 ai/_archive_cache.json
