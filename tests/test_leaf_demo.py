@@ -1,7 +1,7 @@
 """The three-minute judging demo (docs/leaf_node_demo.md), through the real engine.
 
 Bench mode, with the leaf standing in for Regent's Canal (a river node with
-four neighbours within 6 km) and a flood depth of 10 cm. Each step is one
+four neighbours within 6 km) and the demo's bench flood depth of 5 cm. Each step is one
 engine cycle exactly as run.py runs it: read, store in SQLite, compute_all,
 maybe_alert. The demo script's claims are these assertions.
 """
@@ -37,7 +37,7 @@ class WaterUnderTheLeaf:
 def demo(tmp_path, detector):
     water = WaterUnderTheLeaf()
     adapter = LeafNodeAdapter(LeafConfig("192.168.1.50", NODE, dry_depth_cm=0.5,
-                                         flood_depth_cm=10.0),
+                                         flood_depth_cm=5.0),
                               SimulatedAdapter(demo=True), fetch_body=water,
                               status_path=tmp_path / "leaf_status.json",
                               today=lambda: "2026-12-15")
@@ -62,7 +62,7 @@ def test_the_three_minute_demo(demo):
 
     # Step 1: water under the lone leaf. No neighbour agrees, so the engine
     # damps it and calls it a possible sensor fault, not a flood.
-    water.depth = 12.0
+    water.depth = 6.0
     risk, raised = cycle("normal")
     assert risk["corroboration"] == "uncorroborated" and risk["mesh_multiplier"] == 0.75
     assert risk["level"] == "WARNING"
@@ -93,15 +93,18 @@ def test_the_three_minute_demo(demo):
     assert risk["level"] == "SAFE" and not raised
 
 
-@pytest.mark.parametrize("depth, scenario, level", [
-    (3.0, "normal", "SAFE"),           # a few centimetres: not yet a concern
-    (5.0, "normal", "MODERATE"),       # rising, still damped as unconfirmed
-    (10.0, "normal", "WARNING"),       # the flood depth, alone: a sensor check
-    (5.0, "flood", "MODERATE"),        # half the flood depth, confirmed
-    (8.0, "flood", "CRITICAL"),        # most of the flood depth, confirmed
+# The table in docs/leaf_node_demo.md, "What happens exactly".
+@pytest.mark.parametrize("depth, scenario, level, score", [
+    (0.0, "normal", "SAFE", 0),
+    (4.0, "normal", "MODERATE", 52),     # rising but unconfirmed: no alert yet
+    (6.0, "normal", "WARNING", 66),      # past the flood depth, alone: a sensor check
+    (7.0, "normal", "WARNING", 71),
+    (6.0, "flood", "CRITICAL", 100),     # three neighbours agree
+    (0.0, "flood", "SAFE", 0),           # dry leaf, flooded neighbours
 ])
-def test_how_the_band_follows_the_depth(demo, depth, scenario, level):
+def test_the_demo_table(demo, depth, scenario, level, score):
     water, cycle = demo
     water.depth = depth
     risk, _ = cycle(scenario)
     assert risk["level"] == level
+    assert risk["score"] == pytest.approx(score, abs=3)

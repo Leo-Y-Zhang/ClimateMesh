@@ -1,0 +1,341 @@
+# Leaf node: a Pico W that watches one spot for flooding
+
+A **leaf node** is a small sensor box that measures two things at one place: how
+deep any standing water is, and how much rain has fallen. It is a Raspberry Pi
+Pico W (or Pico 2 W) with an ultrasonic distance sensor pointing down at the
+ground and a tipping-bucket rain gauge. It sends its reading over Wi-Fi to the
+Climate Mesh hub (the Raspberry Pi 5), where it takes the place of one of the 20
+mesh nodes.
+
+**Why.** Official rain and river gauges can be kilometres from the street that
+actually floods. A leaf watches the exact spot that matters, for the price of
+hobby parts. The hub treats it like every other data source: the same reading
+shape, the same risk engine, and the label **Physical Sensor** only while the
+leaf is really answering.
+
+**Status, honestly.** Everything here was written and tested in software before
+the parts arrived: the firmware's logic, the hub's polling and checks, the
+dashboard panel and the demo story are covered by automated tests that use
+stand-ins for the Pico and its sensors (`tests/test_leaf_*.py`). It has **not**
+yet run on the real parts. Step 5 below is the first real power-on.
+
+## How it works
+
+1. Every 2 seconds the Pico sends five ultrasonic pings and keeps the middle
+   distance (the **median**, so one stray echo cannot move it). If most pings
+   fail, it reports no distance rather than a guess.
+2. **Depth** = the dry baseline distance (measured once, when the spot is dry)
+   minus the distance now.
+3. Each time the rain gauge's bucket tips, a magnet closes a switch for a moment:
+   one tip is 0.2794 mm of rain unless you calibrate it. A second closure within
+   half a second of a counted tip is ignored, because switches "bounce" (this is
+   called **debouncing**). It keeps the rain for the last 60 minutes and for today.
+4. The Pico answers `http://<its address>/reading` with its latest reading as
+   **JSON** (plain text in a standard format a program can read).
+5. The hub asks for it every 2 seconds. The Pi only makes outgoing requests: it
+   opens no port, and the dashboards stay on `127.0.0.1`. The hub checks every
+   field, the size and the timing of the answer before using it.
+6. The node's **water level** is the larger of two figures: today's rain, put
+   through the same formula the recorded-event replay uses for Environment
+   Agency rain gauges; and the depth, on this site's own scale. On that scale
+   "dry" is the node's normal level and the depth at which the site floods is
+   **4.5 m**, the level at which the engine's water score turns CRITICAL. So the
+   metres on the dashboard are the engine's scale, not the depth of the water.
+7. The leaf measures nothing else. The node's temperature, humidity, wind and so
+   on come from the live weather API (or the simulation when offline), so the
+   reading is flagged `estimated`, as the Vernier node's is.
+8. **Honesty rules.** The node is labelled Physical Sensor only while a fresh,
+   valid answer is behind it. If the leaf stops answering, its last reading is
+   kept for up to 60 seconds flagged `stale`, then the node goes back to its
+   normal source flagged `missing`. A leaf that has never answered is never
+   called Physical Sensor.
+
+## 1. Parts, and what to check
+
+| Part | What to check |
+|---|---|
+| Raspberry Pi Pico W or Pico 2 W, headers fitted | Which one is it? The board says "Pico W" or "Pico 2 W", and the big square chip says RP2040 (Pico W) or RP2350 (Pico 2 W). Step 3 needs this. A board without the "W" has no Wi-Fi and will not work. |
+| Ultrasonic sensor: HC-SR04P or RCWL-1601 | Four pins marked VCC, Trig, Echo, GND. It must be a 3.3 V type, like these two. The plain HC-SR04 (no "P") needs 5 V and must not be wired this way. |
+| Misol tipping-bucket rain gauge | The bucket inside rocks freely from side to side and clicks. The cable ends in a phone-style RJ11 plug. |
+| Jumper wires | Female-to-female for the sensor (four), male-to-female for the rain gauge (two). |
+| Micro-USB cable | It must carry data, not just power: with a charge-only cable the computer never sees the Pico. |
+| Phone charger | Any 5 V USB phone charger. |
+| Plastic food box | The case. It keeps the Pico dry. |
+
+## 2. Wiring
+
+Unplug the USB cable before connecting or moving any wire. One jumper wire goes
+on each pin: no breadboard and no soldering are needed.
+
+| From | Pico pin | Pico name | Suggested wire |
+|---|---|---|---|
+| Sensor VCC | pin 36 | 3V3(OUT) | red |
+| Sensor Trig | pin 32 | GP27 | orange |
+| Sensor Echo | pin 31 | GP26 | green |
+| Sensor GND | pin 28 | GND | black |
+| Rain gauge wire A | pin 27 | GP21 | blue |
+| Rain gauge wire B | pin 23 | GND | black |
+
+![Wiring of the leaf node: Pico W or Pico 2 W, ultrasonic sensor and rain gauge](leaf_node_wiring.svg)
+
+- **Counting pins.** Hold the Pico with the USB socket at the top. Pin 1 is top
+  left; the numbers run down the left side to 20, then from 21 at the bottom
+  right back up to 40 at the top right. `config.py` uses the GP numbers; you
+  count the pin numbers.
+- **VCC goes to pin 36, 3V3(OUT), never to pin 39 or 40.** Those two carry 5 V,
+  and at 5 V the sensor's Echo signal would be too high for the Pico's pins.
+  Powered from 3.3 V, the Echo signal is 3.3 V and safe without any extra parts.
+- **Rain gauge.** Cut the RJ11 plug off and strip about 1 cm of insulation from
+  the **two middle wires** (the reed switch is on those two; the outer ones are
+  unused). Twist each bare wire tightly round the metal pin of a male jumper end
+  and wrap it in insulating tape. Either way round is fine. You will check it in
+  step 5: tipping the bucket by hand makes `tips_total` go up.
+
+The diagram is drawn from the firmware's own settings by
+`python scripts/leaf_wiring_diagram.py`, so it always matches them.
+
+## 3. Put MicroPython on the Pico
+
+**MicroPython** is a small version of Python that runs on the Pico. It comes as
+a **UF2** file, the firmware format the Pico accepts when it pretends to be a USB
+drive.
+
+1. Download the **latest release** UF2 for your board from the official
+   MicroPython pages:
+   - **Pico W:** <https://micropython.org/download/RPI_PICO_W/> (a file named
+     like `RPI_PICO_W-20260824-v1.29.0.uf2`)
+   - **Pico 2 W:** <https://micropython.org/download/RPI_PICO2_W/>. Take the
+     ordinary file (`RPI_PICO2_W-20260824-v1.29.0.uf2` or newer), not the one
+     with RISC-V in its name.
+
+   Raspberry Pi's own guide to this step is at
+   <https://www.raspberrypi.com/documentation/microcontrollers/micropython.html>.
+2. Hold down the white **BOOTSEL** button, plug the USB cable into the computer,
+   then let go. A drive appears, called **RPI-RP2** (Pico W) or **RP2350**
+   (Pico 2 W).
+3. Drag the UF2 file onto that drive. The Pico restarts and the drive
+   disappears: MicroPython is installed. If the drive stays, the file is probably
+   for the other board; download the right one.
+
+## 4. Copy the leaf node's files
+
+**mpremote** is the MicroPython project's command-line tool for talking to the
+Pico. These steps work on a laptop or on the Pi.
+
+1. Install it: `pip install mpremote` (inside the project's `.venv` is fine).
+2. Go to the firmware folder and make your own settings file:
+   ```bash
+   cd firmware/leaf_node
+   cp config.example.py config.py        # Windows: copy config.example.py config.py
+   ```
+3. Open `config.py` and put your Wi-Fi name and password between the quotes. It
+   must be a 2.4 GHz network with an ordinary password, such as a home router or
+   a phone hotspot. Networks that also ask for a username, such as eduroam, do
+   not work. Leave the other settings for now. `config.py` is git-ignored:
+   never commit it, because it holds your password.
+4. Plug the Pico in normally (no BOOTSEL) and copy the four files to it. The
+   colon means "onto the Pico":
+   ```bash
+   mpremote cp leaf_logic.py leaf_hw.py main.py config.py :
+   mpremote reset
+   ```
+
+## 5. First power-on: find the leaf's address
+
+1. With the Pico still plugged into the computer, run `mpremote` on its own.
+   That opens the Pico's console, its Python prompt (the **REPL**). Press
+   **Ctrl-C** to stop the leaf, then **Ctrl-D** to restart it and watch it
+   start:
+   ```text
+   Climate Mesh leaf node on Raspberry Pi Pico W with RP2040
+   Joining Wi-Fi 'your-network', attempt 1
+   Ready: http://192.168.1.50/reading
+   ```
+   Press **Ctrl-]** to leave mpremote; the leaf keeps running.
+2. The number after `http://` is the leaf's **IP address**, its address on the
+   network. Write it down. On a computer on the same Wi-Fi, open
+   `http://<that address>/reading` in a web browser to see the reading. Many
+   networks also reach it as `http://climate-leaf.local/reading`.
+3. Check the rain gauge: tip the bucket by hand a few times, wait two seconds
+   and refresh the page. `tips_total` should go up by one per tip.
+4. Ask whoever runs the router to give the Pico a fixed (reserved) address, or
+   the address may change when it restarts.
+5. Move the Pico to the phone charger. It starts by itself at power-on. Its LED
+   blinks slowly while it joins Wi-Fi, then goes off, and flashes briefly each
+   time the hub asks for a reading.
+
+What the reading's fields mean:
+
+| Field | Meaning |
+|---|---|
+| `distance_cm`, `depth_cm` | Sensor to surface, and water depth (empty when the sensor gave no good distance) |
+| `dry_distance_cm` | The dry baseline in `config.py` |
+| `tips_total`, `rain_60min_mm`, `rain_today_mm`, `rain_day` | Bucket tips since power-on, rain in the last hour and today. `rain_day` is the London date, or `boot+0` until the clock is set |
+| `seq`, `boot_id`, `uptime_s`, `age_s` | Measurement number, a random name for this power-on, seconds since power-on, and how old this measurement is |
+| `health` | `distance` (`ok`, or why not), pings that worked, the rain switch, the clock, Wi-Fi signal strength in dBm (closer to 0 is stronger) |
+
+## 6. Connect it to the hub
+
+1. On the Pi, open `data/sensor_config.json` and fill in its `leaf_node` section:
+   - `address`: the leaf's IP address, such as `"192.168.1.50"`;
+   - `node_id`: the mesh node the leaf stands in for (default `REGENTS-CANAL`);
+   - `flood_depth_cm`: the depth of water at which this spot counts as flooded;
+   - `dry_depth_cm`: a depth that still counts as dry (0.5 cm absorbs ripples).
+2. Check the connection:
+   ```bash
+   python scripts/leaf_check.py
+   ```
+   It asks the leaf once, through the same code the engine uses, and ends with
+   `RESULT: LEAF NODE LIVE` or `RESULT: NO VALID ANSWER` and the reason.
+3. Run the engine with the leaf:
+   - `python run.py --mode leaf`: the leaf plus live weather for every other node
+     (offline, the others fall back to the labelled simulation);
+   - `python run.py --mode auto`: the usual automatic choice, plus the leaf;
+   - `python run.py --mode leaf-bench --judge-mode`: the leaf over the digital
+     twin, for a live demo ([the demo script](leaf_node_demo.md)).
+4. Open the dashboard (`python -m streamlit run dashboard/app.py`). The
+   **Hardware Readiness** tab shows the leaf's address, how old its last reading
+   is, the depth, the rain tips, the water level used and its health. The node
+   carries the Physical Sensor badge while the leaf answers.
+
+## 7. Calibrate
+
+### The dry baseline (for depth)
+
+1. Fix the sensor in its final place, pointing straight down at the dry ground
+   (or at the normal water surface, if it watches a pond or a channel), with
+   nothing else in the beam. Mount it so the highest water you expect stays at
+   least 10 cm below the sensor: the first 2 to 3 cm in front of it are a
+   **blind zone** it cannot measure.
+2. Open `http://<address>/reading`, note `distance_cm` three times a few seconds
+   apart, and take the middle value.
+3. Put that number in `config.py` as `DRY_DISTANCE_CM`, then copy the settings
+   again: `mpremote cp config.py :` and `mpremote reset`.
+4. Check that `depth_cm` now reads 0.0, or within a few millimetres of it.
+
+Also set `AIR_TEMP_C` to the usual air temperature there. Sound travels a little
+faster in warm air: at 50 cm a 10 °C change shifts the distance by about 0.9 cm.
+
+### The rain gauge (funnel-area method)
+
+1. Measure the funnel's opening with a ruler, in centimetres, and work out its
+   area in cm²: length × width for a rectangle, 3.14 × (diameter ÷ 2)² for a
+   circle.
+2. Note `tips_total` from `http://<address>/reading`.
+3. With a kitchen measuring jug, pour a known volume **V** of water, such as
+   100 ml, **slowly** into the funnel: over a minute or more, like rain.
+4. When the dripping stops, note `tips_total` again. The difference is **N**,
+   the number of tips.
+5. Work out the rain per tip. V ml spread over the funnel's area is V ÷ area cm
+   of rain, which is 10 × V ÷ area mm. Shared over N tips:
+
+   **mm_per_tip = 10 × V ÷ (area × N)**
+
+   For example, area 55 cm², 100 ml and 65 tips give 10 × 100 ÷ (55 × 65) =
+   0.28 mm per tip.
+6. Repeat two or three times and take the average. Put it in `config.py` as
+   `MM_PER_TIP`, copy `config.py` again and reset.
+
+## 8. Check the depth sensor against a ruler
+
+Before quoting how accurate the leaf is, measure it. This is a **static bench
+test**, modelled on the one a University of Leeds team used on commercial flood
+sensors: Bond, S., Ogundipe, F., Naz, F., Brown, H. and Keevil, G. (2026),
+*Creating a digital smart flood warning system for surface water flooding in West
+Yorkshire: Laboratory Report*, V1.0, 20 May 2026, iCASP, University of Leeds
+([PDF](https://icasp.org.uk/wp-content/uploads/sites/13/2026/07/Laboratory-report-sensor-validation-Creating-a-digital-smart-flood-warning-system-for-surface-water-flooding-in-West-Yorkshire.pdf)).
+They held water at known depths, took several readings at each, and reported the
+error (mean sensor depth minus the reference depth) and its spread. The three
+LoRaWAN ultrasonic sensors they tested cost £315 to £607 each (their August 2025
+prices). For comparison, each sensor in New York's FloodNet street-flooding
+network costs about $200 (Derouin, S. (2024), "Alerting communities to
+hyperlocalized urban flooding", *Eos*, 9 May 2024,
+<https://eos.org/research-spotlights/alerting-communities-to-hyperlocalized-urban-flooding>).
+This leaf is made from hobby parts; we will state its cost and accuracy only
+after this check has been run on the real node.
+
+You need: a straight-sided tub at least 30 cm across (a plastic storage box),
+a ruler, a jug of water, and something to hold the sensor steady.
+
+1. Fix the sensor above the middle of the empty tub, pointing straight down,
+   30 to 40 cm above the bottom. A wide tub matters: in the Leeds tests the
+   sensors were more precise in a wide tank than in a narrow channel, which the
+   authors put down to edge effects from the channel's walls and the width of
+   the sound beam.
+2. Stand the ruler upright against the inside wall, zero at the bottom.
+3. Set the dry baseline for this set-up (step 7) so the empty tub reads about
+   0 cm.
+4. Run the check from the laptop or the Pi:
+   ```bash
+   python scripts/leaf_depth_check.py                # levels 0, 2, 4, 6, 8, 10 cm, 5 readings each
+   python scripts/leaf_depth_check.py --levels 0,3,6,9 --readings 8
+   ```
+5. At each level, pour water up to the mark, wait until the surface is
+   completely still, and read the ruler at eye level. If it is not exactly the
+   planned depth, type what it shows; then press Enter. Do not touch the tub
+   while it records (about 10 to 15 seconds).
+6. The results go to `evidence/leaf-depth/<date-time>/`:
+   - `depth_check.md`: for each level, the number of readings, the mean sensor
+     depth, the **mean error** (positive means the sensor reads too deep), the
+     **SD** (standard deviation: how much repeated readings scatter) and the
+     **error range**, plus a row for all levels together;
+   - `depth_check.json`: the same with every reading;
+   - `depth_check.png`: sensor depth against ruler depth, with the 1:1 line
+     where the two would agree exactly.
+
+This checks still water only. Moving water, rain on the surface and floating
+debris are not tested (the Leeds report found that readings scatter more when the
+water moves). Like that report, it is a bench check, not a certified
+calibration.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| The BOOTSEL drive does not appear | Hold the button down *before* plugging in. Try another cable: some only charge. |
+| The drive appears but the file does not take | It is the other board's file (RP2040 and RP2350 need different ones). |
+| `This MicroPython has no Wi-Fi` | You flashed the Pico (non-W) firmware. Flash the Pico W or Pico 2 W file. |
+| `config.py is missing` | Do step 4.2 and copy `config.py` to the Pico. |
+| `wrong password` or `network not found` | Check the name and password in `config.py`. The Pico only sees 2.4 GHz Wi-Fi. |
+| `leaf_check.py` says `could not reach the leaf` | Are the leaf and the Pi on the same Wi-Fi? Guest and school networks often stop devices talking to each other; a phone hotspot or home router is fine. Has the address changed? Does `http://<address>/reading` open in a browser? |
+| `health.distance` is `no_signal` | The sensor is not answering: check all four wires, and that VCC is on pin 36 and GND on pin 28. Trig and Echo may be swapped. |
+| `no_echo` or `too_far` | Nothing within range, or a soft (cloth, foam, snow) or tilted surface that sends the sound away. |
+| `too_close` | Something is within 3 cm of the sensor, or there is water or condensation on its face. |
+| Depth is not 0 when dry | Redo the dry baseline. Check nothing else is in the beam and `AIR_TEMP_C` is about right. |
+| Tips do not count | Use the two middle wires of the cable, and check the twists are tight. |
+| `rain_switch` is `stuck_closed` | The two rain-gauge wires are touching each other. |
+| It restarts every 10 seconds with `Leaf node stopped` | Read the message: it says what went wrong. Press Ctrl-C in mpremote to stop it while you fix it. |
+| mpremote cannot find the Pico | Use a data cable; close any other program using the Pico (such as Thonny). On Linux, add yourself to the `dialout` group. |
+| The dashboard says no leaf has been polled | The engine is not running in `leaf`, `leaf-bench` or `auto` mode, or `leaf_node.address` is empty. |
+
+## Safety
+
+- **Low voltage only.** The leaf runs from a 5 V USB phone charger. Never
+  connect anything to the mains.
+- **Keep the Pico and the charger dry.** Keep the Pico in the closed food box
+  with the cable coming in from below, and the charger indoors or somewhere
+  sheltered. Unplug before touching anything wet. The sensor looks out through
+  two holes in the bottom of the box: keep its face dry.
+- **Never put anything in a real drain, river or watercourse, or on a road or
+  pavement** where it could trip someone, be hit, or be swept away. Do not lean
+  over water to fit or check it.
+- **Get permission before mounting it anywhere,** from whoever owns the site
+  (and from school for anything on school grounds), and tell the site team what
+  it is.
+- **It is not an official warning system.** Its alerts are decision support;
+  always follow official flood warnings.
+
+## What has been checked, and what has not
+
+- **Checked in software:** the firmware's logic (ping filtering, depth, debounce,
+  the rain windows, London time, the web answer), the firmware's hardware layer
+  with stand-ins for the pins, Wi-Fi and clock, the hub's polling and checks
+  against a stand-in leaf (fresh, stale, malformed, oversized, timed-out,
+  wrong-type and replayed answers), the engine's verdicts in the demo story, the
+  dashboard panel and the two scripts.
+- **Checked against the official documentation:** the MicroPython features used
+  (`machine.Pin`, `machine.time_pulse_us`, `Pin.irq`, `network.WLAN`, `ntptime`,
+  `socket`, `mpremote`), for MicroPython 1.29.
+- **Not checked yet (needs the parts):** real distances and range from the sensor
+  at 3.3 V, the real reed switch's bounce, Wi-Fi on your network, days of running,
+  and outdoor use. Run step 8 and keep its results as evidence.
