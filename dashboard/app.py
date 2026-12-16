@@ -30,6 +30,7 @@ from dashboard.accessibility import (
 from dashboard.formatting import (
     age_phrase, age_seconds, corroboration_line, node_name as _node_name, score_text,
 )
+from dashboard.leaf_panel import leaf_panel, read_status as read_leaf_status
 from dashboard.offline_map import BAND_COLOURS, offline_map as _offline_map
 from dashboard.badges import (
     effective_source_from_readings, quality_badge_html, source_badge_html,
@@ -192,6 +193,9 @@ readings = get_latest_readings_per_node()
 risks = get_risk_scores()
 alerts = get_alerts(limit=40)
 run_meta = get_latest_run_meta() or {}
+# The Pico W leaf node's latest poll, written by the engine (docs/leaf_node.md).
+leaf_status = read_leaf_status()
+leaf_node_id = (leaf_status or {}).get("node_id")
 
 readings_df = pd.DataFrame(readings) if readings else pd.DataFrame()
 risks_df = pd.DataFrame(risks) if risks else pd.DataFrame()
@@ -458,6 +462,10 @@ with tabs[2]:
         if row["source"] != "hardware":
             st.caption(f"This node's values are {source_label(row['source']).lower()} — "
                        "not a physical-sensor measurement.")
+        elif row["quality_flag"] == "estimated" and node_id == leaf_node_id:
+            st.caption("Physical sensor reading from the Pico W leaf node: its water level "
+                       "is measured (depth and rain). The leaf does not measure the other "
+                       "channels, so the row is flagged `estimated` rather than `ok`.")
         elif row["quality_flag"] == "estimated":
             st.caption("Physical sensor reading. Note: air quality and water level are "
                        "non-measured placeholders on this device, so the row is flagged "
@@ -627,7 +635,15 @@ with tabs[5]:
                            ("Vernier weather library", "gdx_weather_available"),
                            ("ADC air quality library", "adc_air_quality_available")]
     ]), hide_index=True, use_container_width=True)
-    _pathway_state = ("reading a physical device now" if _hardware_reading_present
+    _leaf = leaf_panel(leaf_status)
+    st.markdown("### Leaf node (Pico W)")
+    {"success": st.success, "info": st.info, "warning": st.warning}[_leaf["tone"]](_leaf["headline"])
+    if _leaf["rows"]:
+        st.dataframe(pd.DataFrame(_leaf["rows"]), hide_index=True, use_container_width=True)
+    # The Vernier path is live only if a node other than the leaf's is hardware.
+    _vernier_reading_present = (not readings_df.empty and bool(
+        ((readings_df["source"] == "hardware") & (readings_df["node_id"] != leaf_node_id)).any()))
+    _pathway_state = ("reading a physical device now" if _vernier_reading_present
                       else "implemented, awaiting a device")
     st.markdown(
         f"### Vernier adapter pathway ({_pathway_state})\n"
