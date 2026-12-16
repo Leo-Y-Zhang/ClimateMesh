@@ -869,21 +869,27 @@ def _running(pid) -> bool:
     return True
 
 
-def _die_with_parent() -> None:  # pragma: no cover - runs in the child before exec
-    """Linux: a logger that is killed takes its engine with it, so the sensor is freed."""
+def _die_with_parent():
+    """Linux: a function for the child to run before exec, so a logger that is
+    killed takes its engine with it and the sensor is freed. prctl is looked up
+    here, in the parent: the child makes one C call and imports nothing, which
+    stays safe even if the parent has other threads."""
+    if not sys.platform.startswith("linux"):
+        return None
     try:
         import ctypes
-        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGTERM)   # PR_SET_PDEATHSIG
+        prctl = ctypes.CDLL("libc.so.6", use_errno=True).prctl
     except (OSError, AttributeError):
-        pass
+        return None
+    terminate = int(signal.SIGTERM)
+    return lambda: prctl(1, terminate)          # 1 = PR_SET_PDEATHSIG
 
 
 def _start_engine(argv: list[str], folder: Path) -> subprocess.Popen:
     env = dict(os.environ, CLIMATE_MESH_DB=str(folder / ENGINE_DB), PYTHONUNBUFFERED="1")
     with (folder / ENGINE_LOG).open("a", encoding="utf-8") as log:
         return subprocess.Popen(argv, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                preexec_fn=_die_with_parent if sys.platform.startswith("linux")
-                                else None)
+                                preexec_fn=_die_with_parent())
 
 
 def _stop_engine(engine: subprocess.Popen | None) -> None:
