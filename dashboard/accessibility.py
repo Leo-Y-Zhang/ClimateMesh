@@ -102,10 +102,9 @@ def spoken_summary(rows: list[dict]) -> str:
         sentences.append(f"{name} has {row['level']} {_hazard_words(row)}. Score {score}.")
     if len(acting) > 3:
         sentences.append(f"These places and {len(acting) - 3} more need action.")
-    first_step = playbook_for(alert_type_for(acting[0]))[0]
-    # The generic risk step joins two instructions; separate them so each is
-    # easy to follow aloud while preserving the first step's full advice.
-    first_step = _plain_text(first_step).replace(" and follow ", ". Follow ")
+    # Every first step is already written in short sentences (see
+    # tests/test_reading_age.py), so it is read out exactly as written.
+    first_step = _plain_text(playbook_for(alert_type_for(acting[0]))[0])
     sentences.append("First action for the most urgent place.")
     sentences.append(first_step)
     return _plain_text(" ".join(sentences).replace("/", " out of "))
