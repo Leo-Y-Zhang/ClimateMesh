@@ -26,6 +26,9 @@ evidence/replay/*
 !evidence/replay/round-1/
 !evidence/replay/round-2/
 !evidence/replay/checks/
+# Rain-gap study: protocol, derived tables, summary, report and figures
+# (raw downloads stay in the git-ignored out/rain-gap-cache/).
+!evidence/rain-gap/
 
 # Field check: sensor readings, the site's location and downloads stay private
 # (anchored, so tests/fixtures/field_check/ is still committed)
