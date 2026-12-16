@@ -53,7 +53,7 @@ PLAYBOOKS: dict[str, list[str]] = {
     "cold": [
         "Grit or close icy paths, steps and entrances.",
         "Check the heating works. Keep students and staff who are at risk warm.",
-        "Check on old people who live near you. Check on anyone who sleeps outside.",
+        "Check on older people who live near you. Check on anyone who sleeps outside.",
     ],
     "risk": [
         "Open this node on the dashboard. Follow the steps for the hazard that "
