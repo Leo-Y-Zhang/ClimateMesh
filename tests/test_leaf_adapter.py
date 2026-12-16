@@ -31,24 +31,13 @@ from sensors.leaf_adapter import (
     leaf_water_level, load_config, parse_payload,
 )
 from sensors.simulated_adapter import SimulatedAdapter
-from tests.leaf_fakes import echo_for, load_leaf_hw, logic
+from tests.leaf_fakes import (
+    StandInLeaf, answer_json, answer_nothing, answer_raw, answer_slowly, echo_for,
+    leaf_payload, load_leaf_hw, logic,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 NODE = "REGENTS-CANAL"          # a river node with four neighbours
-
-
-def leaf_payload(depth=0.0, *, seq=1, boot_id="0a1b2c3d", age_s=0.5, day="2026-12-15",
-                 tips=0, **changes):
-    """A reading exactly as the firmware builds it (dry baseline 50 cm)."""
-    node = logic.LeafNode(board="Raspberry Pi Pico W with RP2040", boot_id=boot_id,
-                          dry_distance_cm=50.0, mm_per_tip=0.2794)
-    node.debouncer.tips = tips
-    node.tick(0, day, 1)
-    node.measure([echo_for(50.0 - depth)] * 5, 0, clock="ntp", rssi=-60)
-    payload = node.payload(int(age_s * 1000))
-    payload["seq"] = seq
-    payload.update(changes)
-    return payload
 
 
 def make_config(address="127.0.0.1:9", **changes):
@@ -88,73 +77,6 @@ def bench(fetch, tmp_path, clock=None, **config):
 
 def node_reading(readings, node_id=NODE):
     return next(r for r in readings if r["node_id"] == node_id)
-
-
-# --- The stand-in Pico ------------------------------------------------------------
-
-class StandInLeaf:
-    """Listens on 127.0.0.1 and answers each request with the next behaviour."""
-
-    def __init__(self):
-        self.behaviours: list = []
-        self.requests: list[bytes] = []
-        self._server = socket.socket()
-        self._server.bind(("127.0.0.1", 0))
-        self._server.listen(4)
-        self._server.settimeout(0.1)
-        self.port = self._server.getsockname()[1]
-        self.address = f"127.0.0.1:{self.port}"
-        self._stop = False
-        self._thread = threading.Thread(target=self._loop, daemon=True)
-        self._thread.start()
-
-    def _loop(self):
-        while not self._stop:
-            try:
-                conn, _ = self._server.accept()
-            except OSError:
-                continue
-            with conn:
-                conn.settimeout(3)
-                request = b""
-                try:
-                    while b"\r\n\r\n" not in request:
-                        chunk = conn.recv(1024)
-                        if not chunk:
-                            break
-                        request += chunk
-                    self.requests.append(request)
-                    behaviour = (self.behaviours.pop(0) if len(self.behaviours) > 1
-                                 else self.behaviours[0])
-                    behaviour(conn)
-                except OSError:
-                    pass
-
-    def close(self):
-        self._stop = True
-        self._thread.join(2)
-        self._server.close()
-
-
-def answer_json(payload):
-    return lambda conn: conn.sendall(logic.respond(b"GET /reading HTTP/1.1\r\n\r\n",
-                                                   lambda: payload))
-
-
-def answer_raw(data):
-    return lambda conn: conn.sendall(data)
-
-
-def answer_nothing(seconds):
-    return lambda conn: time.sleep(seconds)
-
-
-def answer_slowly(data, gap):
-    def behaviour(conn):
-        for i in range(len(data)):
-            conn.sendall(data[i:i + 1])
-            time.sleep(gap)
-    return behaviour
 
 
 @pytest.fixture
