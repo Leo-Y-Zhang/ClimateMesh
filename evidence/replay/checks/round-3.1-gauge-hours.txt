@@ -1,0 +1,64 @@
+Round 3.1: gauge-hour alignment checks (16 December 2026)
+Base: main 2078150. Environment: Docker image cm-test:3.11 (Python 3.11, requirements.txt).
+
+1. Tests written first, run on the unchanged replay (four fail, as intended):
+$ python -m pytest -q tests/test_gauge_hour_alignment.py
+  E       AttributeError: module 'simulation.replay' has no attribute 'hour_end_for_stamp'
+  E       assert (0.0, 0) == (1.0, 1)
+  E         At index 0 diff: 0.0 != 1.0
+  E       AssertionError: assert ('2021-07-12T16:00', 33.24) == ('2021-07-12T16:00', 31.29)
+  E         At index 1 diff: 33.24 != 31.29
+  E           AssertionError: 2021-07-12T02:00
+  E           assert 0.08 == 0.17
+The fifth test (the flood grid was fetched on GMT) is a premise check on data and passes on both.
+
+2. Every replay output before and after (python scripts/replay_event.py --all --out out/before|after):
+Output  status  sha256 before  sha256 after
+flood-2021-07-12-gauges.json  CHANGED  f76fbc8bd8d96f54f07e1aea4e30940e565f17d4f0894ff7c55218bdb9f5540a  57646976e8014e3113d22e959544f596498505f63383c45ee14bb27018f36714
+flood-2021-07-12-grid.json  identical  dbfa47045a50dad78a8de5f876e7e79e87de62487f3e699dbfc61e2e3fbd9efa  dbfa47045a50dad78a8de5f876e7e79e87de62487f3e699dbfc61e2e3fbd9efa
+heat-2022-07-19-grid.json  identical  f3679984c6dc8ef8fe20a3933c4031def07f73bf6e00267084eef9e4eabfbd39  f3679984c6dc8ef8fe20a3933c4031def07f73bf6e00267084eef9e4eabfbd39
+holdout-2023-03-06-grid.json.gz  identical  492f07277944006f64ac72a10ca0001425c4c8156b79a8b896a2f1d3575e68e4  492f07277944006f64ac72a10ca0001425c4c8156b79a8b896a2f1d3575e68e4
+holdout-2023-06-05-grid.json.gz  identical  83cf1f5e271668a1aa1d6a4b38372b3cd385d25f1b5b98fb21cc735cade9ae4b  83cf1f5e271668a1aa1d6a4b38372b3cd385d25f1b5b98fb21cc735cade9ae4b
+holdout-2023-09-04-grid.json.gz  identical  1d464f5db2d236d21c933d715b0890b53eff8447a1ad4dc2d94f5804c1e9c7b4  1d464f5db2d236d21c933d715b0890b53eff8447a1ad4dc2d94f5804c1e9c7b4
+holdout-2023-12-04-grid.json.gz  identical  2b1d324756a71cbfc33f7a0244a0e0a7cd1ebe20f506a32513e29809be22730e  2b1d324756a71cbfc33f7a0244a0e0a7cd1ebe20f506a32513e29809be22730e
+holdout-2024-03-04-grid.json.gz  identical  0c93af8bf0f6e3e7833af0c096da81594e8490e9881bcfeccabaeebadd102a17  0c93af8bf0f6e3e7833af0c096da81594e8490e9881bcfeccabaeebadd102a17
+holdout-2024-06-03-grid.json.gz  identical  a3cc75ceeaf8b887622d1213c026ff30e1b268ea254ed682631605c6b37742f9  a3cc75ceeaf8b887622d1213c026ff30e1b268ea254ed682631605c6b37742f9
+holdout-2024-09-02-grid.json.gz  identical  83d1657a9b4c924361e1740d636f320c39c11314f5ed7f54599867fed4814863  83d1657a9b4c924361e1740d636f320c39c11314f5ed7f54599867fed4814863
+holdout-2024-12-02-grid.json.gz  identical  6fe3a18b799a8c95cb5aa5ed8a726ce1a75ceca9cc5fea79ba3a0b39077a3e0b  6fe3a18b799a8c95cb5aa5ed8a726ce1a75ceca9cc5fea79ba3a0b39077a3e0b
+holdout-2025-03-03-grid.json.gz  identical  7d8f5ea087a006bc503237c5563ef3ea679d73b46892d5603a5884333fe5f730  7d8f5ea087a006bc503237c5563ef3ea679d73b46892d5603a5884333fe5f730
+holdout-2025-06-02-grid.json.gz  identical  142307a38bbffd1e021c0955c7d8562713a90b7d07c2a7e1b8151d1e6c72a535  142307a38bbffd1e021c0955c7d8562713a90b7d07c2a7e1b8151d1e6c72a535
+holdout-2025-09-01-grid.json.gz  identical  4483503fa86e142f6b9507f58f20e5171459d055eb6884cf4584a304ca7c1bc5  4483503fa86e142f6b9507f58f20e5171459d055eb6884cf4584a304ca7c1bc5
+holdout-2025-12-01-grid.json.gz  identical  eace3cbb6c575c6eb527811c5c86a60c87a73d9e3e2fb6c1e7ff5214df14ba00  eace3cbb6c575c6eb527811c5c86a60c87a73d9e3e2fb6c1e7ff5214df14ba00
+storm-2022-02-18-grid.json  identical  fd2d832f2930f6db207e059fe0631159454887bf230a8dc55b01d2eec5b6dce2  fd2d832f2930f6db207e059fe0631159454887bf230a8dc55b01d2eec5b6dce2
+Result: 15 identical, 1 changed (the gauges variant). Before-run outputs also equal the committed evidence byte for byte.
+
+3. Gauge-fed flood, before -> after:
+  Putney Heath peak hour 2021-07-12T16:00: 33.24 -> 31.29 mm (rain-gap study: 31.29 mm, hour ending 16:00Z)
+  Putney Heath replay window 47.21 -> 47.22 mm; outside window 0.04 -> 0.03 mm; requested UTC day 47.25 mm
+  Putney Heath readings in the first hour: 0 -> 1 of 4; PUTNEY grid cell in the peak hour: 1.5 mm
+  Wanstead -> ILFORD peak at 17:00: 2.6 -> 3.0 mm
+  PUTNEY 16:00 MODERATE 51.8 -> 56.1 (water sub-score 46.8 -> 51.1); first WARNING 17:00 71.9 -> 73.1;
+  first CRITICAL 19:00 89.9 -> 90.9; peak CRITICAL 100.0 at 23:00 unchanged
+  Unchanged: alerts flood 20, sensor-check 13; 33 alert-hours; 6 node / 2 London episodes; AI 79/480
+  python scripts/calibration_report.py: no evidence file changed
+  python scripts/replay_figures.py: flood-2021-07-12-hero.png and flood-2021-07-12-all-gauges.png changed
+
+4. Grid labels are UTC (re-checked at source):
+  Open-Meteo archive, PUTNEY node, 2021-07-11..13, hourly precipitation:
+  timezone=UTC -> utc_offset_seconds 0; timezone=Europe/London -> utc_offset_seconds 0
+  fixture PUTNEY precipitation == UTC series for labels 00:00..23:00: True
+  fixture == UTC series moved to true BST labels: False
+
+5. The round-3 lock:
+  simulation/replay.py at lock commit dd9f2c3: 33b4d7de9c26c549ac7e0412b29ba6ce2e912fd530486d123e620db8c9feaf91 (the lock's pin)
+  simulation/replay.py amended:               87d941ba6f3d60022b0a2808d9f967a397eab34429915feddba66c9c6b88c9c4
+  Reversing the six replacements in round-3.1-amendment.json restores the pin (tests/test_round3_lock.py).
+  Before that reversal was added, the lock test failed:
+    E           AssertionError: simulation/replay.py
+    E           assert '87d941ba6f3d...66c9c6b88c9c4' == '33b4d7de9c26...20db8c9feaf91'
+  evidence/replay/round-3-lock.json at dd9f2c3 and now: c8490dce746f9e2efde57f6cd728208041b828a2c92cdbba2b192ced5b21af8e (unchanged)
+
+6. Earlier rounds:
+  git diff 2078150 -- evidence/replay/as-found round-1 round-2 round-2-lock.json round-3-lock.json: no change (102 files)
+  PASS: 16 round-2 replays reproduce the preserved outputs byte for byte (commit 4c1f4b0f999424a41e5f1af65822ab65779e5b4b); 0 extra replay(s) written to out/round-2-check
+  PASS: 12 original-code replays reproduce the preserved JSONs byte for byte

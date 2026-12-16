@@ -5,6 +5,12 @@ data were fetched or scored. It pins the fifteen files that read, score,
 replay and compare the recorded weeks. The one change it allows afterwards is adding the four
 predeclared 2025 weeks to EVENTS in scripts/fetch_history.py; removing exactly
 those lines must restore the locked bytes.
+
+Round 3.1 changed one locked file outside that permission: the gauge hour rule
+in simulation/replay.py. The change is declared in
+evidence/replay/round-3.1-amendment.json, not written into the lock, and
+reversing exactly its replacements must restore the locked bytes, so nothing
+else in that file can have changed.
 """
 from __future__ import annotations
 
@@ -16,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = json.loads((ROOT / "evidence" / "replay" / "round-3-lock.json").read_text(encoding="utf-8"))
+AMENDMENT = json.loads((ROOT / "evidence" / "replay" / "round-3.1-amendment.json").read_text(encoding="utf-8"))
 
 
 def _locked_bytes(path: str) -> bytes:
@@ -23,6 +30,12 @@ def _locked_bytes(path: str) -> bytes:
     if path == "scripts/fetch_history.py":
         for line in LOCK["permitted_additions"][path]:
             data = data.replace((line + "\n").encode("utf-8"), b"")
+    if path == AMENDMENT["file"]:
+        text = data.decode("utf-8")
+        for edit in AMENDMENT["replacements"]:
+            assert text.count(edit["amended"]) == 1, edit["amended"]
+            text = text.replace(edit["amended"], edit["locked"])
+        data = text.encode("utf-8")
     return data
 
 
@@ -30,6 +43,13 @@ def test_every_locked_file_is_unchanged():
     assert len(LOCK["sha256"]) >= 15
     for path, digest in LOCK["sha256"].items():
         assert hashlib.sha256(_locked_bytes(path)).hexdigest() == digest, path
+
+
+def test_the_round_3_1_amendment_is_declared_against_this_lock():
+    assert AMENDMENT["amends"] == "evidence/replay/round-3-lock.json"
+    assert AMENDMENT["file"] in LOCK["sha256"]
+    assert AMENDMENT["file"] not in LOCK["permitted_additions"]
+    assert AMENDMENT["disclosure"] and AMENDMENT["scope"] and AMENDMENT["replacements"]
 
 
 def test_test_weeks_are_the_first_full_monday_to_sunday_weeks_of_the_rule():

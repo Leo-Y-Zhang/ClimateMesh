@@ -20,6 +20,7 @@ from config.nodes import NODES, haversine_km
 from data import database
 from sensors.history_adapter import HistoryAdapter, training_air
 from scripts.fetch_history import EVENTS
+from scripts.rain_gap import hour_end_for_stamp
 from simulation.replay_io import alert_metrics, read_json, write_json
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,10 +28,15 @@ EVENT_IDS = tuple(EVENTS)
 
 
 def local_gauge_hours(gauge, hours):
-    """Sum UTC-labelled 15min totals into local clock hours, without interpolation.
+    """Sum end-stamped 15min totals into the fixture's hour labels, without interpolation.
 
-    EA's requested UTC day lacks the first BST hour, and includes one hour
-    outside the local window. Counts and outside totals are reported explicitly.
+    Round 3.1: EA stamps the end of each quarter and an Open-Meteo hour H holds
+    the hour before H, so a reading joins the hour it closes (the rain-gap
+    study's rule). The fixtures' labels are UTC (Open-Meteo applied the GMT
+    offset of the request day; docs/replay_report.md), so gauge hours are
+    labelled in UTC and replace exactly the grid hour they stand in for. The
+    UTC-day request gives the first hour one of its four quarters and leaves
+    three quarters outside the window. Counts and outside totals are reported.
     """
     totals = dict.fromkeys(hours, 0.0)
     counts = dict.fromkeys(hours, 0)
@@ -41,8 +47,8 @@ def local_gauge_hours(gauge, hours):
         t = datetime.fromisoformat(r["t_utc"].replace("Z", "+00:00"))
         if t.tzinfo is None:
             t = t.replace(tzinfo=timezone.utc)  # EA hydrology times are UTC
-        local = t.astimezone(ZoneInfo("Europe/London")).replace(minute=0, second=0, microsecond=0)
-        key = local.replace(tzinfo=None).isoformat(timespec="minutes")
+        end, _ = hour_end_for_stamp(t.astimezone(timezone.utc))
+        key = end.replace(tzinfo=None).isoformat(timespec="minutes")
         if key in totals:
             totals[key] += r["mm"]
             counts[key] += 1
@@ -165,14 +171,18 @@ def replay(event_id, variant="grid"):
                                "alerts_by_type": dict(sorted(Counter(r["alert"] for r in quiet_rows
                                                                       if r["alert"]).items()))},
                "gauges": gauge_reports if variant == "gauges" else []}
+    # Round 3.1 restates the hour rule where gauges are used; grid outputs keep their bytes.
+    hour_rule = ("Each 15min reading joins the hour it closes, labelled in UTC like the grid (round 3.1); "
+                 "the first hour holds one of its four quarters: a partial sum, not measured dryness. "
+                 if variant == "gauges" else
+                 "UTC-day request omits first BST hour: empty buckets sum to zero, not measured dryness. ")
     return {"event_id": event_id, "variant": variant, "title": fixture["title"],
             "timezone": fixture["timezone"], "window": fixture["window"],
             "training": detector.status(), "source": "archive", "quality_flag": "estimated",
             "clock_policy": "One cycle per recorded hour; UTC sample clock; 900s cooldown expires between hours. "
                             "No interpolated cycles or claims about alerts between samples.",
             "gauge_policy": "All Good, within 3.0 km; closest qualifying gauge wins per node. "
-                            "UTC-day request omits first BST hour: empty buckets sum to zero, not measured dryness. "
-                            "See readings_per_hour and outside_window_mm.",
+                            + hour_rule + "See readings_per_hour and outside_window_mm.",
             "summary": {**summary, **alert_metrics(per_hour)}, "per_hour": per_hour}
 
 

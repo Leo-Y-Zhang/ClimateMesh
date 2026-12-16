@@ -1,0 +1,36 @@
+{
+  "amends": "evidence/replay/round-3-lock.json",
+  "round": "3.1",
+  "date": "2026-12-16",
+  "file": "simulation/replay.py",
+  "disclosure": "A change to a locked file after the four 2025 test weeks were fetched and scored. The lock permits only the four EVENTS lines in scripts/fetch_history.py, so this amendment is outside that permission. It is declared here, and the lock file itself is unchanged.",
+  "reason": "The gauge-fed replay summed each EA 15-minute reading into the London clock hour in which its timestamp fell. EA stamps the end of each quarter and an Open-Meteo hour H holds the hour before H, so that bucket ran 45 minutes late against the hour it was labelled; and because the fixtures' grid labels are UTC (a round 3 finding), in the July 2021 flood each gauge hour began 15 minutes before the grid hour it replaced. The rain-gap study's rule (hour_end_for_stamp in scripts/rain_gap.py, imported) now puts each reading in the hour it closes, labelled in UTC like the grid.",
+  "scope": "Only replays that use gauges: the gauges variant of flood-2021-07-12, a development event. The 15 grid outputs (three events, eight 2023 and 2024 development weeks, four locked 2025 test weeks) are byte-identical before and after (evidence/replay/checks/round-3.1-gauge-hours.txt).",
+  "check": "tests/test_round3_lock.py reverses exactly these replacements and requires the locked bytes of simulation/replay.py.",
+  "replacements": [
+    {
+      "locked": "",
+      "amended": "from scripts.rain_gap import hour_end_for_stamp\n"
+    },
+    {
+      "locked": "    \"\"\"Sum UTC-labelled 15min totals into local clock hours, without interpolation.\n",
+      "amended": "    \"\"\"Sum end-stamped 15min totals into the fixture's hour labels, without interpolation.\n"
+    },
+    {
+      "locked": "    EA's requested UTC day lacks the first BST hour, and includes one hour\n    outside the local window. Counts and outside totals are reported explicitly.\n",
+      "amended": "    Round 3.1: EA stamps the end of each quarter and an Open-Meteo hour H holds\n    the hour before H, so a reading joins the hour it closes (the rain-gap\n    study's rule). The fixtures' labels are UTC (Open-Meteo applied the GMT\n    offset of the request day; docs/replay_report.md), so gauge hours are\n    labelled in UTC and replace exactly the grid hour they stand in for. The\n    UTC-day request gives the first hour one of its four quarters and leaves\n    three quarters outside the window. Counts and outside totals are reported.\n"
+    },
+    {
+      "locked": "        local = t.astimezone(ZoneInfo(\"Europe/London\")).replace(minute=0, second=0, microsecond=0)\n        key = local.replace(tzinfo=None).isoformat(timespec=\"minutes\")\n",
+      "amended": "        end, _ = hour_end_for_stamp(t.astimezone(timezone.utc))\n        key = end.replace(tzinfo=None).isoformat(timespec=\"minutes\")\n"
+    },
+    {
+      "locked": "",
+      "amended": "    # Round 3.1 restates the hour rule where gauges are used; grid outputs keep their bytes.\n    hour_rule = (\"Each 15min reading joins the hour it closes, labelled in UTC like the grid (round 3.1); \"\n                 \"the first hour holds one of its four quarters: a partial sum, not measured dryness. \"\n                 if variant == \"gauges\" else\n                 \"UTC-day request omits first BST hour: empty buckets sum to zero, not measured dryness. \")\n"
+    },
+    {
+      "locked": "                            \"UTC-day request omits first BST hour: empty buckets sum to zero, not measured dryness. \"\n                            \"See readings_per_hour and outside_window_mm.\",\n",
+      "amended": "                            + hour_rule + \"See readings_per_hour and outside_window_mm.\",\n"
+    }
+  ]
+}
