@@ -402,7 +402,7 @@ def hardware_reading(stamp: str, source: str = "hardware") -> dict:
     from config.nodes import NODES_BY_ID
     from sensors.base import make_reading
     return make_reading(NODES_BY_ID["CENTRAL-LDN"], temperature=5.0, humidity=80.0,
-                        air_quality=50.0, water_level=0.3, wind_speed=2.0, wind_chill=3.0,
+                        air_quality=2.0, water_level=0.3, wind_speed=2.0, wind_chill=3.0,
                         heat_index=5.0, barometric_pressure=1012.0, source=source,
                         quality_flag="estimated", timestamp=stamp)
 
@@ -448,7 +448,7 @@ init_db()
 try:
     while True:
         insert_readings([make_reading(
-            NODES_BY_ID["CENTRAL-LDN"], temperature=5.0, humidity=80.0, air_quality=50.0,
+            NODES_BY_ID["CENTRAL-LDN"], temperature=5.0, humidity=80.0, air_quality=2.0,
             water_level=0.3, wind_speed=2.0, wind_chill=3.0, heat_index=5.0,
             barometric_pressure=1012.0, source="hardware", quality_flag="estimated")])
         time.sleep(0.05)
