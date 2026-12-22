@@ -23,9 +23,8 @@ pyphen==0.17.2
 
 # --- Optional: physical Raspberry Pi sensors (NOT required for the demo) ---
 # Climate Mesh runs fully without these. Install them only when connecting a
-# real Vernier Go Direct Weather sensor. (The two adafruit packages are for a
-# planned MQ-7 air-quality channel that the adapter does not read yet.)
-#   pip install godirect adafruit-blinka adafruit-circuitpython-ads1x15
+# real Vernier Go Direct Weather sensor.
+#   pip install godirect
 # They are commented out so a fresh clone installs cleanly on any machine.
 #
 # IMPORTANT — two pieces are needed, and only one is a pip package:
@@ -35,5 +34,3 @@ pyphen==0.17.2
 #                    folder from https://github.com/VernierST/godirect-examples
 #                    into the project root. See docs/hardware_driver_setup.md.
 # godirect
-# adafruit-blinka
-# adafruit-circuitpython-ads1x15

@@ -164,7 +164,7 @@ def test_card_renders_numbers_from_functions(monkeypatch, theme):
     monkeypatch.setattr(card, "replay_counts", lambda: {
         "events": 127, "variants": 131, "hours": 137, "unique_hours": 139,
         "node_hours": 149, "gauges_fetched": 151, "gauges_used": 157,
-        "heldout_weeks": 8, "heldout_node_hours": 1000})
+        "weeks": 11, "heldout_weeks": 5, "week_node_hours": 1000})
     monkeypatch.setattr(card.evaluate, "evaluation_frame_counts", lambda: {"quiet": 163, "event": 167})
     monkeypatch.setattr(card, "fresh_benchmark", lambda: {
         "median_ms": 173, "cycles": 179, "platform": "TEST MACHINE", "output": ""})
@@ -173,11 +173,16 @@ def test_card_renders_numbers_from_functions(monkeypatch, theme):
     fig, texts = card.render_card(numbers, theme=theme)
     try:
         assert texts == [t.get_text() for t in fig.texts]
-        for value in ("101", "10,007", "8", "107", "109", "113", "127", "137", "1,149",
+        for value in ("101", "10,007", "11", "107", "109", "113", "127", "137", "1,149",
                       "151 / 157", "330", "173 ms"):
             assert value in texts
         assert "Recorded events · 131 variants" in texts
         assert "Median cycle · 179 fresh runs" in texts
+        # Only the 2025 weeks were held out; 2023 and 2024 were development data.
+        assert "Real weeks · 5 of them held out" in texts
+        assert any("6 for development (2023-2024), 5 held out (2025)" in t for t in texts)
+        weeks = card.week_counts()
+        assert (weeks["weeks"], weeks["heldout_weeks"], weeks["week_node_hours"]) == (12, 4, 40320)
         assert any("TEST MACHINE" in t for t in texts)
         assert any("testhash" in t for t in texts)
         assert tuple(round(v) for v in fig.get_size_inches() * fig.dpi) == (2480, 3508)

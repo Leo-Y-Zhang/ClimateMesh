@@ -455,8 +455,8 @@ was compared with whether any node raised a smog alert:
 | 28 in 2025 | 4 | 4 / 0 / 11 | 1 / 3 / 1 |
 
 Round 3 removed almost all false alarms and alerted on every measured High day in
-development (4 of 4), but it misses many Moderate days (9 of 16, index 4-5), which by design
-reach WARNING only when another factor adds a band. Monitors are points, the model
+development (4 of 4), but it misses many Moderate days (9 of 12; those nine were index 4-5),
+which by design reach WARNING only when another factor adds a band. Monitors are points, the model
 input is an 11 km grid and the nodes are illustrative, so these counts describe these
 windows only.
 
@@ -493,14 +493,21 @@ python scripts/calibration_report.py
 python scripts/replay_figures.py
 python scripts/reproduce_as_found.py --out out/as-found-check
 python scripts/reproduce_round2.py --out out/round-2-check
-python scripts/measured_daqi.py      # downloads UK-AIR CSVs once (not stored in git)
+python scripts/check_measured_daqi.py             # recounts the measured comparison
+python scripts/check_measured_daqi.py --download  # and labels all 88 days again from UK-AIR (24 MB)
 python -m streamlit run dashboard/app.py
 ```
 
-Replay JSON uses compact sorted keys and LF; held-out weeks and preserved stages
+`scripts/measured_daqi.py` made the measured comparison and is kept byte for byte by the round-3
+lock. **Do not run it now:** UK-AIR has withdrawn the 2021-2025 CSVs it downloads, and without them
+it overwrites the evidence with 0 labelled days. The check above never writes the evidence and
+reads the RData files UK-AIR still publishes; on 22 December 2026 they gave the same label for
+all 88 days.
+
+Replay JSON uses compact sorted keys and LF; the recorded weeks and preserved stages
 use deterministic `.json.gz` with zero timestamp and no embedded filename. All
 readers accept plain or gzip JSON; the complete alert CSV is gzip too. Evidence is
-**10,849,513 bytes (10.85 MB)**, under 12 MB. All sixteen round-3 replay outputs are
+**11,916,575 bytes (11.92 MB)**, under 12 MB. All sixteen round-3 replay outputs are
 byte-identical across two runs with different `PYTHONHASHSEED`. The round-2 outputs
 reproduce byte for byte from commit `4c1f4b0` on today's fixtures, and the as-found
 baseline (commit `d856c4e`, plus a self-contained source snapshot) reproduces all twelve
@@ -632,7 +639,8 @@ ClimateMesh/
     run_validation.py        # one-command pass/fail validation
     smoke_test.py            # fast end-to-end check
     pi_benchmark.py          # measures cycle time + memory on this machine, prints a sentence
-    measured_daqi.py         # smog alert days vs measured UK index at London AURN sites
+    measured_daqi.py         # made the smog alert vs measured UK index comparison (locked; do not rerun)
+    check_measured_daqi.py   # checks that comparison again and never writes it
   tests/                     # pytest suite
   docs/                      # hardware driver setup, integration plan, evidence checklist, screenshots
 ```

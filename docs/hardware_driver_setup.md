@@ -53,9 +53,9 @@ Tested on a Raspberry Pi 5 (2 GB) running Raspberry Pi OS Lite 64-bit (Debian 13
 
 Preview every step with `./setup_pi.sh --hardware --dry-run`.
 
-The planned MQ-7 air-quality channel is not read by the adapter yet; when it
-is wired, it also needs `pip install adafruit-blinka adafruit-circuitpython-ads1x15`
-and the I2C bus (`sudo raspi-config nonint do_i2c 0`).
+The planned air-quality channel has no sensor chosen yet and is not read by the
+adapter, so there is nothing more to install for it (see
+[hardware_integration_plan.md](hardware_integration_plan.md)).
 
 After this, `from gdx import gdx` resolves to `./gdx/gdx.py`, and
 `sensors/hardware_status.py` will report the driver library as available. The
@@ -99,14 +99,11 @@ Work through these in order:
    This setup uses **USB** (`device.open(connection="usb")`). Bluetooth is not
    required; ignore BLE backend warnings.
 
-5. **Air-quality channel (MQ-7 + ADS1115) not found**
-   - The adapter does not read the MQ-7 yet (it is planned; see
+5. **Air-quality channel not found**
+   - The adapter reads no air-quality sensor yet (one is planned; see
      `docs/hardware_integration_plan.md`), so air quality is always an
-     `estimated` placeholder on the hardware node, wired or not. These checks
-     only confirm the wiring is ready for when it does.
-   - Enable I2C (`sudo raspi-config nonint do_i2c 0`) and reboot.
-   - `i2cdetect -y 1` should show the ADS1115 (commonly `0x48`).
-   - The weather sensor works **without** any of this.
+     `estimated` placeholder on the hardware node.
+   - The weather sensor works **without** it.
 
 6. **It still falls back — and that is fine.**
    A missing or unreadable sensor is a *supported, honest* state. The pipeline
@@ -120,12 +117,11 @@ The GDX-WTHR senses **temperature, humidity, barometric pressure, wind speed**
 **water level** — those two channels remain conservative placeholders, which is
 exactly why a genuine hardware reading is flagged `quality_flag="estimated"`
 rather than `"ok"`. See `docs/hardware_integration_plan.md` for the optional
-MQ-7 air-quality and future water-quality channels.
+air-quality and future water-quality channels.
 
 ## Reconciliation summary (so all docs agree)
 
-- **`requirements.txt`** lists `godirect`, `adafruit-blinka`,
-  `adafruit-circuitpython-ads1x15` as commented, optional extras.
+- **`requirements.txt`** lists `godirect` as a commented, optional extra.
 - **`sensors/vernier_adapter.py`** imports `from gdx import gdx` (the helper).
 - **This document** is the single source of truth for getting both pieces in
   place. README and the dashboard Hardware Readiness tab link here.

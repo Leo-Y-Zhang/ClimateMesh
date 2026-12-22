@@ -1,8 +1,13 @@
 """The independent-label comparison: UK-AIR parsing, daily indices and counts."""
 from __future__ import annotations
 
-from datetime import date
+import gzip
+import struct
+from datetime import date, datetime, timezone
 
+import pytest
+
+from scripts import check_measured_daqi as check
 from scripts import measured_daqi as md
 
 HEADER = ('Data supplied by UK-AIR on 30/4/2025\nAll Data GMT hour ending \n'
@@ -15,6 +20,23 @@ def _csv(day, pm25, no2, ozone):
     lines = [f"{day:%d-%m-%Y},{h:02d}:00,{'' if p is None else p},R,ugm-3 (Ref.eq),"
              f"{n},R,ugm-3,{o},P,ugm-3" for h, p, n, o in zip(range(1, 25), pm25, no2, ozone)]
     return "\n".join(lines) + "\n"
+
+
+def _rdata(name, columns):
+    """An RData file holding one data frame of numbers, as R's save() writes it."""
+    def ints(*values):
+        return struct.pack(f">{len(values)}i", *values)
+
+    def text(value):
+        return ints(9, len(value)) + value.encode()
+
+    def cell(tag, value):                      # one tagged pairlist cell
+        return ints(1026, 1) + text(tag) + value
+
+    reals = [ints(14, len(v)) + struct.pack(f">{len(v)}d", *v) for v in columns.values()]
+    names = ints(16, len(columns)) + b"".join(text(c) for c in columns)
+    frame = ints(787, len(columns)) + b"".join(reals) + cell("names", names) + ints(254)
+    return gzip.compress(b"RDX3\nX\n" + ints(3, 0, 0, 5) + b"UTF-8" + cell(name, frame) + ints(254))
 
 
 def test_parses_hour_ending_gmt_columns_and_keeps_gaps():
@@ -36,6 +58,24 @@ def test_site_day_uses_daily_pm_mean_and_names_the_driver():
     result = md.site_day_index(md.parse_site_csv(text), day)
     assert result["index"] == 4 and result["driver"] == ["pm2_5"]
     assert md.site_day_index(md.parse_site_csv(text), date(2024, 3, 9)) is None
+
+    # The same hours through the RData files UK-AIR still publishes give the same
+    # site-day; a file that lacks an hour, or is cut short, is refused.
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc).timestamp()
+    hours = [start + 3600 * i for i in range(366 * 24)]
+    of_day = [(datetime.fromtimestamp(h, timezone.utc).date() == day) for h in hours]
+    columns = {"date": hours, "PM2.5": [40.0 if d else 5.0 for d in of_day],
+               "NO2": [20.0] * len(hours), "O3": [30.0] * len(hours), "ws": [1.0] * len(hours)}
+    parsed = check.parse(_rdata("CLL2_2024", columns), "CLL2", 2024)
+    assert md.site_day_index(parsed, day) == result
+    assert parsed["days"][date(2024, 3, 4)]["pm2_5"] == [5.0] * 24
+    columns["PM2.5"][of_day.index(True)] = float("nan")          # R's missing value
+    assert check.parse(_rdata("CLL2_2024", columns), "CLL2", 2024)["days"][day]["pm2_5"][:2] == [None, 40.0]
+    whole = _rdata("CLL2_2024", columns)
+    short = _rdata("CLL2_2024", {name: values[:-1] for name, values in columns.items()})
+    for broken in (short, whole[:len(whole) // 2], b"<html>404</html>", _rdata("KC1_2024", columns)):
+        with pytest.raises(check.Unusable):
+            check.parse(broken, "CLL2", 2024)
 
 
 def test_confusion_counts_and_rates():

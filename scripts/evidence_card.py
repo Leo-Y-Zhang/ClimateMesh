@@ -20,6 +20,7 @@ from matplotlib.patches import FancyBboxPatch
 
 from config.nodes import NODES
 from scripts import evaluate
+from scripts.measured_daqi import TEST_PREFIX
 from scripts.replay_animation import ROOT, load_json, replay_paths
 from sensors.base import MEASUREMENT_FIELDS, VALID_SOURCES
 
@@ -66,15 +67,16 @@ def replay_counts(directory=ROOT / "evidence/replay"):
             "unique_hours": len({(p["event_id"], h["hour"]) for p in payloads for h in p["per_hour"]}),
             "node_hours": sum(len(h["nodes"]) for p in payloads for h in p["per_hour"]),
             "gauges_fetched": len(gauges), "gauges_used": len(used),
-            **heldout_counts(directory)}
+            **week_counts(directory)}
 
 
-def heldout_counts(directory=ROOT / "evidence/replay"):
-    """Final held-out week replays (2023-2024 development, 2025 locked test), as scored."""
+def week_counts(directory=ROOT / "evidence/replay"):
+    """Recorded-week replays, as scored: 2023-2024 were development data, only 2025 was held out."""
     payloads = [load_json(path) for path in sorted(Path(directory).glob("holdout-*-grid.json*"))]
     payloads = [p for p in payloads if p.get("per_hour")]  # replays only, not placeholders
-    return {"heldout_weeks": len(payloads),
-            "heldout_node_hours": sum(len(h["nodes"]) for p in payloads for h in p["per_hour"])}
+    return {"weeks": len(payloads),
+            "heldout_weeks": sum(p["event_id"].startswith(TEST_PREFIX) for p in payloads),
+            "week_node_hours": sum(len(h["nodes"]) for p in payloads for h in p["per_hour"])}
 
 
 def fresh_benchmark(root=ROOT):
@@ -110,13 +112,13 @@ def tiles(numbers):
     replay, bench = numbers["replay"], numbers["benchmark"]
     return [(f"{numbers['tests']:,}", "Collected tests"),
             (f"{numbers['source_lines']:,}", "Python lines · tests/venvs excluded"),
-            (f"{replay['heldout_weeks']:,}", "Held-out real weeks · 2023-2025"),
+            (f"{replay['weeks']:,}", f"Real weeks · {replay['heldout_weeks']:,} of them held out"),
             (f"{numbers['nodes']:,}", "Illustrative London nodes"),
             (f"{numbers['channels']:,}", "Channels per reading"),
             (f"{numbers['sources']:,}", "Supported data provenances"),
             (f"{replay['events']:,}", f"Recorded events · {replay['variants']:,} variants"),
             (f"{replay['hours']:,}", "Replayed hours · variants counted"),
-            (f"{replay['node_hours'] + replay['heldout_node_hours']:,}",
+            (f"{replay['node_hours'] + replay['week_node_hours']:,}",
              "Node-hours of recorded London scored"),
             (f"{replay['gauges_fetched']:,} / {replay['gauges_used']:,}", "Rain gauges · fetched / used"),
             (f"{sum(numbers['evaluation'].values()):,}", "Synthetic evaluation frames"),
@@ -153,7 +155,8 @@ def render_card(numbers, path=None, *, theme="dark"):
     write(0.065, 0.110, "Read → AI scoring → risk → alerts → database. Measured here; not a Pi estimate.",
           8.5, muted)
     replay = numbers["replay"]
-    write(0.065, 0.087, f"Events: {replay['unique_hours']:,} unique recorded hours. Held-out: {replay['heldout_weeks']:,} real weeks, all 20 nodes.",
+    write(0.065, 0.087, f"Events: {replay['unique_hours']:,} unique recorded hours. Weeks: {replay['weeks'] - replay['heldout_weeks']:,} for development "
+          f"(2023-2024), {replay['heldout_weeks']:,} held out (2025), all 20 nodes.",
           8.5, muted)
     write(0.065, 0.059, "Recorded data. Not a forecast. Not a field validation.", 10, weight="bold")
     write(0.065, 0.037, f"Git {numbers['commit']} (working tree) · Generated {numbers['generated']}", 8, muted)

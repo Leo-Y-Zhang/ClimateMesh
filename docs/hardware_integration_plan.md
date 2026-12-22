@@ -32,11 +32,14 @@ Until a device is present, `hardware` mode runs this single physical node over a
 **simulated mesh** and falls back gracefully if no sensor is detected.
 
 ### Optional air-quality channel
-For air quality we plan an **MQ-7 carbon-monoxide sensor via an ADS1115 ADC**
-(I²C) feeding the canonical `air_quality` field, giving the river/urban nodes a
-genuine pollution reading. This is not written yet: `vernier_adapter.py` does
-not read the ADC, so until it does, air quality on the hardware node stays a
-placeholder and the reading stays `quality_flag="estimated"`.
+The canonical `air_quality` field is the UK Daily Air Quality Index, which is set by
+five pollutants: ozone, nitrogen dioxide, sulphur dioxide, PM2.5 and PM10. The channel
+therefore needs a sensor for at least one of those, for example a **PM2.5/PM10 particle
+sensor**, and would give that pollutant's part of the index only. The part is not
+chosen yet. (An earlier version of this plan named an MQ-7. It measures carbon monoxide,
+which the index does not use, so it cannot feed this channel.) Nothing is written yet:
+`vernier_adapter.py` reads no air-quality sensor, so until it does, air quality on
+the hardware node stays a placeholder and the reading stays `quality_flag="estimated"`.
 
 ## Steps when the sensors arrive
 
@@ -45,7 +48,7 @@ placeholder and the reading stays `quality_flag="estimated"`.
    `from gdx import gdx` resolves (exact commands in
    [hardware_driver_setup.md](hardware_driver_setup.md)).
 3. Connect the GDX-WTHR to the Raspberry Pi 5 over **USB**.
-4. (Optional) Wire the MQ-7 + ADS1115 on the I²C bus.
+4. (Optional) Wire the air-quality sensor, once one is chosen and the adapter reads it.
 5. Run:
    ```bash
    python run.py --mode hardware

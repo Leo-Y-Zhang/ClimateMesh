@@ -13,8 +13,9 @@
     "node_hours": 2400,
     "gauges_fetched": 34,
     "gauges_used": 2,
-    "heldout_weeks": 12,
-    "heldout_node_hours": 40320
+    "weeks": 12,
+    "heldout_weeks": 4,
+    "week_node_hours": 40320
   },
   "evaluation": {
     "quiet": 30,
