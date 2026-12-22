@@ -1,0 +1,49 @@
+name: Draw the evidence card
+on:
+  push:
+    branches: [evidence-corrections]
+permissions:
+  contents: read
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: The new card test fails on the old card
+        run: |
+          git show origin/main:scripts/evidence_card.py > scripts/evidence_card.py
+          if python -m pytest -q tests/test_replay_media.py -k card; then echo "::error::passed on the old card"; exit 1; fi
+          git checkout scripts/evidence_card.py
+          python -m pytest -q tests/test_replay_media.py -k card
+      - name: Redraw from the committed numbers (nothing measured again)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts import evidence_card as card
+          out = Path("evidence/replay/figures")
+          saved = out / "evidence-card-numbers.json"
+          numbers = json.loads(saved.read_text(encoding="utf-8"))
+          numbers["replay"] = card.replay_counts()
+          for theme in ("dark", "light"):
+              _, texts = card.render_card(numbers, out / f"evidence-card-{theme}.png", theme=theme)
+          print("\n".join(texts))
+          saved.write_text(json.dumps(numbers, indent=2) + "\n", encoding="utf-8")
+          PY
+          git diff evidence/replay/figures/evidence-card-numbers.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: card
+          path: evidence/replay/figures/evidence-card-*
+          if-no-files-found: error
+      - name: Label every day again from UK-AIR
+        run: |
+          python scripts/check_measured_daqi.py --download
+          git diff --exit-code evidence/replay/measured-daqi.json
