@@ -49,9 +49,8 @@ not field measurements; no physical sensor has been validated yet)*:
 > **simulated** and/or **live API** data. Every reading shows its source
 > (`simulation` / `demo` / `api` / `hardware` / `archive`) so nothing is ever overstated.
 
-Built by a team of two sixth-form students (years 12–13
-category), for the PA Raspberry Pi Competition 2026/27 — theme *Building a
-Positive Human Future* (Safer Societies & Sustainable World).
+Built by a team of two for the PA Raspberry Pi Competition 2026/27 — theme
+*Building a Positive Human Future* (Safer Societies & Sustainable World).
 
 ---
 
@@ -818,7 +817,7 @@ sections above with evidence:
 
 ## Credits
 
-Built by a team of two sixth-form students.
+Built by a team of two.
 
 ## Licence
 
