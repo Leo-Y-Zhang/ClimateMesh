@@ -507,7 +507,7 @@ all 88 days.
 Replay JSON uses compact sorted keys and LF; the recorded weeks and preserved stages
 use deterministic `.json.gz` with zero timestamp and no embedded filename. All
 readers accept plain or gzip JSON; the complete alert CSV is gzip too. Evidence is
-**10,849,513 bytes (10.85 MB)**, under 12 MB. All sixteen round-3 replay outputs are
+**11,916,575 bytes (11.92 MB)**, under 12 MB. All sixteen round-3 replay outputs are
 byte-identical across two runs with different `PYTHONHASHSEED`. The round-2 outputs
 reproduce byte for byte from commit `4c1f4b0` on today's fixtures, and the as-found
 baseline (commit `d856c4e`, plus a self-contained source snapshot) reproduces all twelve
