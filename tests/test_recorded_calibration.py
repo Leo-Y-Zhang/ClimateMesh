@@ -297,8 +297,11 @@ def test_locked_2025_result_as_reported():
     assert dict(by_type) == {"cold": 478, "flood": 61, "smog": 28, "sensor-check": 28}
 
 
-def test_measured_daqi_summary_reconciles_with_its_days():
-    """Every confusion count in measured-daqi.json is recomputable from its own day rows."""
+def test_measured_daqi_summary_reconciles_with_its_days(monkeypatch, tmp_path, capsys):
+    """Every confusion count in measured-daqi.json is recomputable from its own day rows,
+    and the check the README runs never overwrites them, whatever UK-AIR sends."""
+    import urllib.error
+    from scripts import check_measured_daqi as check
     from scripts.measured_daqi import SITES, THRESHOLDS, confusion
     summary = read_json(ROOT / "evidence" / "replay" / "measured-daqi.json")
     assert set(summary["sites"]) == set(SITES)
@@ -314,3 +317,40 @@ def test_measured_daqi_summary_reconciles_with_its_days():
     for day in days:
         indices = [s["index"] for s in day["sites"].values()]
         assert day["measured"]["all_sites"] == max(indices)
+
+    evidence = ROOT / "evidence" / "replay" / "measured-daqi.json"
+    committed = evidence.read_bytes()
+    assert check.main([]) == 0
+    assert "caught 4 of 4 High days and 3 of 12 Moderate days" in capsys.readouterr().out
+
+    monkeypatch.setattr(check, "CACHE", tmp_path)
+    asked = []
+
+    def gone(request, timeout):
+        asked.append(request.full_url)
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", None, None)
+    monkeypatch.setattr(check.urllib.request, "urlopen", gone)
+    assert check.main(["--download"]) == 1                       # all 50 files missing
+    assert len(asked) == 50 and "50 of 50 files" in capsys.readouterr().out
+    whole = {"days": {}}
+    monkeypatch.setattr(check, "load", lambda code, year: whole if code != "MY1" else check.missing(code, year))
+    assert check.main(["--download"]) == 1                       # one site missing: no verdict on the days
+    out = capsys.readouterr().out
+    assert "5 of 50 files" in out and "labelled days agree" not in out
+    monkeypatch.setattr(check, "load", lambda code, year: whole)  # all there, but the labels differ
+    assert check.main(["--download"]) == 1
+    assert "0 of 88 labelled days agree" in capsys.readouterr().out
+    assert evidence.read_bytes() == committed and not list(tmp_path.iterdir())
+
+    # Evidence without its labels (what the locked script writes when every download fails), or
+    # without its days, recounts to its own empty tables, and must still not pass.
+    for day in days:
+        day["sites"], day["measured"] = {}, {"all_sites": None, "background": None}
+    for rows in (days, []):
+        tables = {subset: {name: {label: {stage: confusion(
+            [d for d in rows if d["set"] == subset], label, stage, threshold)
+            for stage in ("round_2", "round_3")} for label in ("all_sites", "background")}
+            for name, threshold in THRESHOLDS.items()} for subset in ("development", "test_2025")}
+        blank = {"days": rows, "confusion": tables}
+        monkeypatch.setattr(check, "read_json", lambda path, blank=blank: blank)
+        assert check.main([]) == 1

@@ -126,8 +126,6 @@ if "$hardware"; then
 else
     echo "[3/4] Hardware sensors are OPTIONAL. For the Vernier Go Direct Weather"
     echo "      sensor, run this script again with --hardware."
-    echo "      (Only when wiring the planned MQ-7 air-quality channel: enable I2C with"
-    echo "       sudo raspi-config nonint do_i2c 0)"
 fi
 
 # 4. Done.

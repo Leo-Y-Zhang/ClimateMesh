@@ -15,7 +15,7 @@ python scripts/replay_animation.py --format gif
 Inputs default to the top level of `evidence/replay/`. Plain `.json` and gzip
 `.json.gz` files are accepted; plain JSON wins if both represent the same output.
 Only flood, heat and storm event outputs are selected, including both flood
-variants. Held-out weeks and the `as-found/` archive are excluded.
+variants. The recorded weeks (`holdout-*`) and the `as-found/` archive are excluded.
 Use `--replays DIRECTORY` and `--out DIRECTORY` to override the paths.
 
 Outputs are `evidence/replay/animations/<event_id>-<variant>.mp4` and `.gif`.
@@ -75,9 +75,9 @@ commit and fresh benchmark transcript. Twelve tiles show:
 - Unique recorded events, replay variant count and hours across variants. The
   footer also reports unique recorded event-hours, so the flood's two variants do
   not imply two different days of weather.
-- Held-out real weeks (the 2023 development weeks and the untouched 2024 test
-  weeks), and node-hours of recorded London scored: event replays plus held-out
-  weeks, counted from the replay outputs.
+- Real weeks: the eight 2023 and 2024 development weeks and the four 2025 test weeks,
+  the only ones held out. Node-hours of recorded London scored: event replays plus all
+  twelve weeks, counted from the replay outputs.
 - Unique gauge reference/label pairs fetched and used, from the replay reports
   (labels disambiguate stations without a reference).
 - Synthetic evaluation frames imported from `scripts.evaluate`'s shared inventory
