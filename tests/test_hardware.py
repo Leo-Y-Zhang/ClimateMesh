@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from sensors import create_adapter, vernier_adapter
+from sensors import create_adapter, hardware_status, vernier_adapter
 from sensors.hardware_status import detect, has_hardware
 from sensors.vernier_adapter import DEFAULT_HARDWARE_NODE, VernierAdapter
 
@@ -25,10 +25,18 @@ _UNUSABLE_CONFIG = [
 ]
 
 
-def test_hardware_status_detect_never_raises():
+def test_hardware_status_detect_never_raises(monkeypatch):
     status = detect()
     assert "summary" in status
     assert isinstance(status["any_physical_sensor_detected"], bool)
+    # No air-quality sensor is chosen and no adapter reads one, so the report
+    # must not probe for, or name, a part the project does not have.
+    for library_present in (True, False):
+        monkeypatch.setattr(hardware_status, "_GDX_AVAILABLE", library_present)
+        status = detect()
+        assert has_hardware() is status["any_physical_sensor_detected"] is library_present
+        assert "adc" not in " ".join([*status, status["summary"]]).lower()
+    assert "ads1115_channel" not in json.loads(vernier_adapter.CONFIG_PATH.read_text())
 
 
 def test_vernier_adapter_runs_without_hardware():

@@ -157,6 +157,12 @@ def test_the_hardware_tab_shows_the_live_leaf(live_leaf):
     assert values["Water depth"].startswith("7.2 cm")
     # Only the leaf's node is hardware, so the Vernier path is still waiting.
     assert "Vernier adapter pathway (implemented, awaiting a device)" in text
+    # The checks table says what is true of air quality: no sensor is chosen yet.
+    checks = dict(zip(*(tab.dataframe[0].value[c] for c in ("Check", "Result"))))
+    assert list(checks) == ["Looks like a Raspberry Pi", "Vernier weather library",
+                            "Air-quality sensor"]
+    assert checks["Air-quality sensor"] == "Not chosen yet"
+    assert "ADC" not in APP.read_text(encoding="utf-8")
 
 
 def test_node_detail_says_what_the_leaf_measures(live_leaf):

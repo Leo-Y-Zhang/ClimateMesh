@@ -628,7 +628,7 @@ with tabs[5]:
         st.success("A live reading with `source=\"hardware\"` is present — a physical "
                    "device has actually opened and returned data.")
     elif status["any_physical_sensor_detected"]:
-        st.info("Driver library present — **no device read yet.** The Vernier/ADC driver "
+        st.info("Driver library present — **no device read yet.** The Vernier driver "
                 "library is importable, but no current reading has `source=\"hardware\"`, "
                 "so the live data is still clearly-labelled simulation. A node only emits "
                 "`source=\"hardware\"` once a device actually opens and returns a reading.")
@@ -640,10 +640,11 @@ with tabs[5]:
     # dashboard has no reason to publish. looks_like_raspberry_pi answers the
     # only question this panel actually asks.
     st.dataframe(pd.DataFrame([
-        {"Check": label, "Result": "Yes" if status[key] else "No"}
-        for label, key in [("Looks like a Raspberry Pi", "looks_like_raspberry_pi"),
-                           ("Vernier weather library", "gdx_weather_available"),
-                           ("ADC air quality library", "adc_air_quality_available")]
+        {"Check": label, "Result": result}
+        for label, result in [
+            ("Looks like a Raspberry Pi", "Yes" if status["looks_like_raspberry_pi"] else "No"),
+            ("Vernier weather library", "Yes" if status["gdx_weather_available"] else "No"),
+            ("Air-quality sensor", "Not chosen yet")]
     ]), hide_index=True, use_container_width=True)
     _leaf = leaf_panel(leaf_status)
     st.markdown("### Leaf node (Pico W)")
