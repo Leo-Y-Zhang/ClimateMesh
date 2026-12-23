@@ -82,7 +82,8 @@ def test_dashboard_renders_every_tab_with_live_data(detector, tmp_path, monkeypa
     assert set(nodes["Source"]) == {"Twin"}  # short label; full wording is in the header badges
     checks = at.tabs[5].dataframe[0].value
     assert list(checks.columns) == ["Check", "Result"]
-    assert set(checks["Result"]) <= {"Yes", "No"}
+    assert set(checks["Result"][:2]) <= {"Yes", "No"}
+    assert list(checks["Result"][2:]) == ["Not chosen yet"]  # the air-quality sensor
     figures = [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
     assert all(fig["layout"]["template"]["layout"]["colorway"] == ["#2b5a7a"]
                for fig in figures)

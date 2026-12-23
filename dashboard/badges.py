@@ -89,7 +89,7 @@ def effective_source_from_readings(sources) -> str:
     The judged invariant: a "Physical Sensor" badge must reflect *real data*,
     not the mere presence of a driver library. This returns ``"hardware"`` only
     when at least one live reading actually carries ``source="hardware"``;
-    otherwise ``"simulation"``. With the GDX/Adafruit driver library importable
+    otherwise ``"simulation"``. With the GDX driver library importable
     but no device read, this stays ``"simulation"`` so the dashboard never shows
     a false physical-sensor provenance.
     """
