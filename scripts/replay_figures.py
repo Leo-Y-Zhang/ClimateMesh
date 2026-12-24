@@ -180,9 +180,10 @@ def flood_hero(out):
         ax.set_title(f"{report['label']}: gauge {report['window_total_mm']:g} mm in replay window; "
                      f"grid {sum(rain):.1f} mm", loc="left", fontsize=10)
         ax.legend(fontsize=8, loc="upper left")
-        ax.text(0.99, 0.88, f"UTC-day gauge total: {report['total_mm']:g} mm\n"
+        # Above the axes, beside the title: inside, it ran across the tallest bar.
+        ax.text(1, 1.02, f"UTC-day gauge total: {report['total_mm']:g} mm\n"
                 f"00:00 holds {report['readings_per_hour'][0]} of 4 quarter-hours (UTC request boundary)",
-                transform=ax.transAxes, ha="right", va="top", fontsize=7)
+                transform=ax.transAxes, ha="right", va="bottom", fontsize=7)
     node = putney["nearest_node"]
     axes[2].plot(times, series(gauges, node, "score"), color=ORANGE, lw=2, label="Gauge-fed risk")
     axes[2].plot(times, series(grid, node, "score"), color=BLUE, lw=2, label="Grid-fed risk")
