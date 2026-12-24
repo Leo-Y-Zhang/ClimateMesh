@@ -42,7 +42,7 @@ def test_dashboard_renders_with_an_empty_database():
     assert not at.exception, [e.message for e in at.exception]
     assert [tab.label for tab in at.tabs] == [
         "Live Map", "Network Overview", "Node Detail", "AI Explainability",
-        "Evidence & Validation", "Hardware Readiness", "Competition Pitch", "Real events",
+        "Evidence & Validation", "Hardware Readiness", "Project Summary", "Real events",
     ]
     assert any("No data yet" in w.value for w in at.warning)
 
@@ -66,7 +66,7 @@ def test_dashboard_renders_every_tab_with_live_data(detector, tmp_path, monkeypa
     assert "Why:" in page                       # Node Detail rendered
     assert "Current node provenance" in page    # Hardware Readiness rendered
     subheaders = " ".join(h.value for h in at.subheader).lower()
-    assert "competition pitch" in subheaders     # Competition Pitch rendered
+    assert "project summary" in subheaders       # Project Summary rendered
     assert "low temperature" not in page
     labels = {m.label for m in at.metric}
     assert {"Mode", "Average risk", "Total readings"} <= labels

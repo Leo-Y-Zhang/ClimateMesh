@@ -1,6 +1,6 @@
 # Climate Mesh user test: facilitator script
 
-About 20 minutes with one person who is not on the team, ideally the school's site
+About 20 minutes with one person who is not on the team, ideally a site
 manager. The **facilitator** reads this script and stays neutral; the **note-taker**
 times and fills in the observation form. Roles only on paper, never names.
 

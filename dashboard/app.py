@@ -1,7 +1,7 @@
 """Streamlit dashboard for Climate Mesh.
 
 Eight tabs (Live Map, Network Overview, Node Detail, AI Explainability,
-Evidence & Validation, Hardware Readiness, Competition Pitch, Real events). The dashboard is
+Evidence & Validation, Hardware Readiness, Project Summary, Real events). The dashboard is
 a pure *reader* of the shared SQLite database — the engine process (``run.py``)
 writes; this displays. Data-source labels and the active mode are shown
 prominently so nobody mistakes simulated or API data for physical-sensor data.
@@ -338,7 +338,7 @@ st.markdown(dashboard_css(large_text), unsafe_allow_html=True)
 # --- Tabs -----------------------------------------------------------------
 tabs = st.tabs([
     "Live Map", "Network Overview", "Node Detail", "AI Explainability",
-    "Evidence & Validation", "Hardware Readiness", "Competition Pitch",
+    "Evidence & Validation", "Hardware Readiness", "Project Summary",
     "Real events",
 ])
 
@@ -674,9 +674,9 @@ with tabs[5]:
         "`data/sensor_config.json`) switches to live hardware data; compare it "
         "against the simulated/API digital twin for the same location.")
 
-# === COMPETITION PITCH ====================================================
+# === PROJECT SUMMARY ======================================================
 with tabs[6]:
-    st.subheader("Climate Mesh — competition pitch")
+    st.subheader("Climate Mesh — project summary")
     st.markdown(
         "**1. Real-world problem.** Official flood-zone maps say a neighbourhood is at risk, "
         "but the nearest official gauge can be kilometres away — the places most at risk "

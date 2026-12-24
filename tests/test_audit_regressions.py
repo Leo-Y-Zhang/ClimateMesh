@@ -194,7 +194,7 @@ def test_the_header_and_the_act_now_panel_never_name_different_nodes(detector):
 def test_the_ai_catches_combinations_no_single_channel_threshold_would():
     """§3's claim that the model is not reducible to a per-channel threshold.
 
-    A judge's first question about any "AI" in a schools entry is whether it
+    A judge's first question about any "AI" in an entry is whether it
     earns its place or is a threshold in a hat. This draws readings whose every
     channel sits inside 2.5 standard deviations of the learned normal -- that
     is, nothing any per-channel rule would ever flag -- and asserts the

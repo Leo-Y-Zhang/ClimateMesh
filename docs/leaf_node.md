@@ -319,9 +319,8 @@ calibration.
 - **Never put anything in a real drain, river or watercourse, or on a road or
   pavement** where it could trip someone, be hit, or be swept away. Do not lean
   over water to fit or check it.
-- **Get permission before mounting it anywhere,** from whoever owns the site
-  (and from school for anything on school grounds), and tell the site team what
-  it is.
+- **Get permission before mounting it anywhere,** from whoever owns the site,
+  and tell the site team what it is.
 - **It is not an official warning system.** Its alerts are decision support;
   always follow official flood warnings.
 

@@ -49,14 +49,13 @@ not field measurements; no physical sensor has been validated yet)*:
 > **simulated** and/or **live API** data. Every reading shows its source
 > (`simulation` / `demo` / `api` / `hardware` / `archive`) so nothing is ever overstated.
 
-Built by a team of two for the PA Raspberry Pi Competition 2026/27 — theme
-*Building a Positive Human Future* (Safer Societies & Sustainable World).
+Built by a team of two.
 
 ---
 
 ## The dashboard
 
-A 8-tab Streamlit dashboard reads the same SQLite database the engine writes:
+An 8-tab Streamlit dashboard reads the same SQLite database the engine writes:
 
 - **Live Map** — the 20 nodes on a Greater London map, coloured by band and
   sized by risk score, with the mesh links between neighbours and a
@@ -70,7 +69,7 @@ A 8-tab Streamlit dashboard reads the same SQLite database the engine writes:
 - **Evidence & Validation** — run metadata, row counts, and the export commands.
 - **Hardware Readiness** — live driver/device detection, with provenance
   derived from actual data, never from a library merely being importable.
-- **Competition Pitch** — the summary pitch.
+- **Project Summary** — the problem, what is new, what works now and what comes next.
 - **Real events** — committed hourly London event replays, separate from the live database.
 
 Every panel carries its data source and a quality flag, which is the point: in
@@ -91,7 +90,7 @@ python -m streamlit run dashboard/app.py                  # terminal 2, opens ht
 - 0–100 risk scores with **SAFE / MODERATE / WARNING / CRITICAL** levels.
 - Explainable AI (Isolation Forest) + **mesh correlation** across adjacent nodes.
 - Plain-English alerts with **community action playbooks**.
-- A 8-tab Streamlit dashboard with **source + quality badges on every panel**.
+- An 8-tab Streamlit dashboard with **source + quality badges on every panel**.
 - Reproducible **evidence export** (CSV + JSON) with a **data-source summary table**.
 - `pytest` test suite and a **one-command judge validation** (`scripts/judge_validate.py`).
 - Runs **fully offline, with no sensors**, on a Raspberry Pi 5.
@@ -542,8 +541,8 @@ including the terminal evidence, is in [`docs/screenshots/`](docs/screenshots/).
 | ![Network Overview, flood, demo data](docs/screenshots/network-overview-flood-demo.png) | ![Node Detail, flood, demo data](docs/screenshots/node-detail-flood-demo.png) |
 | **AI Explainability** — which nodes the Isolation Forest flagged and why | **Hardware Readiness** — honest "no physical sensor detected" state |
 | ![AI Explainability, flood, demo data](docs/screenshots/ai-explainability-flood-demo.png) | ![Hardware Readiness, demo data](docs/screenshots/hardware-readiness-flood-demo.png) |
-| **Evidence & Validation** — run metadata, row counts, export commands | **Competition Pitch** |
-| ![Evidence and Validation, demo data](docs/screenshots/evidence-validation-flood-demo.png) | ![Competition Pitch](docs/screenshots/competition-pitch-flood-demo.png) |
+| **Evidence & Validation** — run metadata, row counts, export commands | **Project Summary** — the problem, what is new, what works now and what comes next |
+| ![Evidence and Validation, demo data](docs/screenshots/evidence-validation-flood-demo.png) | ![Project Summary](docs/screenshots/project-summary-flood-demo.png) |
 | **Network Overview after clicking *Heatwave* in the sidebar** — live scenario switching | **`python scripts/judge_validate.py`** — the one-command PASS table |
 | ![Network Overview, heatwave, demo data](docs/screenshots/network-overview-heatwave-demo.png) | ![judge_validate.py terminal output](docs/screenshots/terminal-judge_validate.png) |
 
@@ -558,8 +557,8 @@ The dashboard's 8 tabs are all screenshot-worthy — see
 [docs/evidence_checklist.md](docs/evidence_checklist.md). In short:
 **Live Map** (risk-coloured London nodes), **Network Overview** (KPIs + charts),
 **Node Detail** (per-node readings, source/quality badges, risk breakdown), **AI
-Explainability**, **Evidence & Validation**, **Hardware Readiness**, **Competition
-Pitch**, and **Real events**. Every panel carries a small bordered text badge for provenance — **Physical Sensor**, **Live
+Explainability**, **Evidence & Validation**, **Hardware Readiness**, **Project
+Summary**, and **Real events**. Every panel carries a small bordered text badge for provenance — **Physical Sensor**, **Live
 API**, **Digital Twin (Demo)**, **Offline Simulation** or **Recorded (archive)** — plus a quality
 badge (ok · estimated · stale · missing), so each shot self-labels its
 data source. Two terminal screenshots round out the evidence:
@@ -787,10 +786,9 @@ never confused. See [docs/evidence_checklist.md](docs/evidence_checklist.md).
 - **`pytest: command not found`** → use `python -m pytest`.
 - **Reset everything** → `python scripts/reset_demo_db.py`.
 
-## Competition notes
+## Strengths
 
-Climate Mesh was built for the PA Raspberry Pi Competition 2026/27. Its
-competition strengths: an **evidence mode** for reproducible judging,
+What Climate Mesh does well: an **evidence mode** for reproducible judging,
 **explainable alerts**, a **sensor-ready-without-sensors** pipeline, **community
 action playbooks**, **mesh correlation**, a **local digital twin**, and
 **offline-first** operation.
