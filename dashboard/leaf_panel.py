@@ -1,4 +1,4 @@
-"""What the Hardware Readiness tab says about the Pico W leaf node.
+"""What the Hardware Readiness tab says about the Pico 2 W leaf node.
 
 The engine writes data/leaf_status.json after every poll of the leaf
 (sensors/leaf_adapter.py); the dashboard only reads it, as it only reads the

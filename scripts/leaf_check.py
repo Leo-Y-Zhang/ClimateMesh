@@ -1,4 +1,4 @@
-"""One-shot check of the Pico W leaf node: does it answer, and what does the hub make of it?
+"""One-shot check of the Pico 2 W leaf node: does it answer, and what does the hub make of it?
 
     python scripts/leaf_check.py                          # the address in data/sensor_config.json
     python scripts/leaf_check.py --address 192.168.1.50   # any address, before configuring it
@@ -100,7 +100,7 @@ def check(config: LeafConfig, out=print) -> int:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="One-shot check of the Pico W leaf node.")
+    parser = argparse.ArgumentParser(description="One-shot check of the Pico 2 W leaf node.")
     parser.add_argument("--address", help="the leaf's address, such as 192.168.1.50 "
                                           "(default: leaf_node.address in data/sensor_config.json)")
     args = parser.parse_args(argv)

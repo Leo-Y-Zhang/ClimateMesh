@@ -47,7 +47,7 @@ shot with the active data source.
       anomaly score / AI multiplier, and the anomaly-score histogram.
 - [ ] **Evidence & Validation** — validation results and export status.
 - [ ] **Hardware Readiness** — the adapter/contract readiness panel.
-- [ ] **Competition Pitch** — the summary pitch slide.
+- [ ] **Project Summary** — the problem, what is new, what works now and what comes next.
 
 ## 4. Show the modes work
 - [ ] Capture `--mode api` startup (live Open-Meteo). If offline, capture the

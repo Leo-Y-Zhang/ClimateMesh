@@ -1,4 +1,4 @@
-# Leaf node: a Pico W that watches one spot for flooding
+# Leaf node: a Pico 2 W that watches one spot for flooding
 
 A **leaf node** is a small sensor box that measures two things at one place: how
 deep any standing water is, and how much rain has fallen. It is a Raspberry Pi
@@ -147,7 +147,7 @@ Pico. These steps work on a laptop or on the Pi.
    **Ctrl-C** to stop the leaf, then **Ctrl-D** to restart it and watch it
    start:
    ```text
-   Climate Mesh leaf node on Raspberry Pi Pico W with RP2040
+   Climate Mesh leaf node on Raspberry Pi Pico 2 W with RP2350
    Joining Wi-Fi 'your-network', attempt 1
    Ready: http://192.168.1.50/reading
    ```
@@ -319,9 +319,8 @@ calibration.
 - **Never put anything in a real drain, river or watercourse, or on a road or
   pavement** where it could trip someone, be hit, or be swept away. Do not lean
   over water to fit or check it.
-- **Get permission before mounting it anywhere,** from whoever owns the site
-  (and from school for anything on school grounds), and tell the site team what
-  it is.
+- **Get permission before mounting it anywhere,** from whoever owns the site,
+  and tell the site team what it is.
 - **It is not an official warning system.** Its alerts are decision support;
   always follow official flood warnings.
 

@@ -51,8 +51,8 @@ cannot, write "not yet re-tested".
 - **What we do not know**: one person is not a sample; they knew they were watched;
   it was a demonstration, not an emergency; a site manager is one kind of user.
 
-Example, made up to show the shape: "In January we gave the flood task to the
-school's site manager (one person, demonstration data). They opened the map first,
+Example, made up to show the shape: "In January we gave the flood task to a
+site manager (one person, demonstration data). They opened the map first,
 named the flooded place after 0:48, and said they would ring the council rather than
 take the first step on screen. We moved the Act now panel above the map and put the
 first action in bold. We have not yet re-tested with a second person."

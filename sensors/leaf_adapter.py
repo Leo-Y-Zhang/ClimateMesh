@@ -1,4 +1,4 @@
-"""Leaf node adapter: one physical Pico W leaf node over the rest of the mesh.
+"""Leaf node adapter: one physical Pico 2 W leaf node over the rest of the mesh.
 
 The leaf (firmware/leaf_node/) measures standing-water depth and rainfall at
 one spot and serves its latest reading as JSON at http://<leaf>/reading. This
