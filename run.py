@@ -9,8 +9,8 @@ Operating modes
     demo         Deterministic, polished, screenshot-ready scenario data
     api          Live Open-Meteo data; warns and falls back to simulation if offline
     hardware     Physical Vernier sensor over a simulated mesh; falls back if absent
-    leaf         Pico W leaf node (docs/leaf_node.md) over the live API mesh
-    leaf-bench   Pico W leaf node over the digital twin, for a live demo
+    leaf         Pico 2 W leaf node (docs/leaf_node.md) over the live API mesh
+    leaf-bench   Pico 2 W leaf node over the digital twin, for a live demo
     auto         Detect hardware -> else API -> else simulation (plus a configured leaf)
 
 Examples

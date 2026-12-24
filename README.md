@@ -157,7 +157,7 @@ Vernier Go Direct Weather sensor is connected over USB, that node switches to
 "digital twin" for the same location. See
 [docs/hardware_integration_plan.md](docs/hardware_integration_plan.md).
 
-## Leaf node (Raspberry Pi Pico W)
+## Leaf node (Raspberry Pi Pico 2 W)
 
 A first low-cost physical node: a Pico W or Pico 2 W with an ultrasonic sensor
 for standing-water depth and a tipping-bucket rain gauge, serving its latest
@@ -526,10 +526,8 @@ times, licences and attributions remain in each fixture.
 
 ## Screenshots
 
-Captured in **demo / judge mode** (flood scenario unless stated) before round 3,
-so air quality still shows the retired 0-500 "AQI" scale where it appears; the
-dashboard now shows the UK index (for example "3 of 10 (Low)") with Defra's health
-advice. Every panel self-labels its data source — here **Digital Twin
+Captured in **demo / judge mode** (flood scenario unless stated). Air quality is
+the UK index (for example "3 of 10 (Low)") with Defra's health advice. Every panel self-labels its data source — here **Digital Twin
 (Demo)** — so nothing is passed off as a real measurement. The full set,
 including the terminal evidence, is in [`docs/screenshots/`](docs/screenshots/).
 

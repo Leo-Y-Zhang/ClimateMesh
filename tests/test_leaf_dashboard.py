@@ -148,7 +148,7 @@ def test_the_hardware_tab_shows_the_live_leaf(live_leaf):
     at = _render()
     tab = at.tabs[5]
     text = " ".join(m.value for m in tab.markdown)
-    assert "Leaf node (Pico W)" in text
+    assert "Leaf node (Pico 2 W)" in text
     assert any("Leaf node live" in s.value for s in tab.success)
     leaf_rows = tab.dataframe[1].value
     assert list(leaf_rows.columns) == ["Item", "Value"]
@@ -171,5 +171,5 @@ def test_node_detail_says_what_the_leaf_measures(live_leaf):
     next(s for s in at.selectbox if s.label == "Select node").select("REGENTS-CANAL").run()
     assert not at.exception, [e.message for e in at.exception]
     captions = " ".join(c.value for c in at.tabs[2].caption)
-    assert "Pico W leaf node" in captions
+    assert "Pico 2 W leaf node" in captions
     assert "placeholders on this device" not in captions

@@ -20,7 +20,7 @@ def create_adapter(mode: str, *, demo: bool = False, seed: int = 1234) -> tuple[
     Modes: simulation, demo, api, hardware, leaf, leaf-bench, auto. ``demo``/judge
     use a deterministic simulated adapter. ``api`` and ``hardware`` fall back to
     simulation (with a recorded note) when their backing source is unavailable,
-    so the system always runs. ``leaf`` and ``leaf-bench`` add the Pico W leaf
+    so the system always runs. ``leaf`` and ``leaf-bench`` add the Pico 2 W leaf
     node from data/sensor_config.json (see sensors/leaf_adapter.py), as ``auto``
     also does when one is configured.
     """
@@ -40,7 +40,7 @@ def create_adapter(mode: str, *, demo: bool = False, seed: int = 1234) -> tuple[
         return _make_api(seed)
 
     if mode in ("leaf", "leaf-bench"):
-        # The Pico W leaf node over the live API mesh (falling back to the
+        # The Pico 2 W leaf node over the live API mesh (falling back to the
         # simulation), or, on the bench, over the digital twin so a demo can
         # put the other nodes into a scenario while the leaf stays real.
         if mode == "leaf-bench":
@@ -85,7 +85,7 @@ def create_adapter(mode: str, *, demo: bool = False, seed: int = 1234) -> tuple[
 
 def _with_leaf(base: SensorAdapter, notes: list[str], seed: int,
                asked: bool = False) -> tuple[SensorAdapter, list[str]]:
-    """Put the configured Pico W leaf node over ``base``; with none, return ``base``.
+    """Put the configured Pico 2 W leaf node over ``base``; with none, return ``base``.
 
     A configured leaf that is not answering yet is still polled, so it joins
     the run as soon as it does; until then its node uses ``base``, flagged

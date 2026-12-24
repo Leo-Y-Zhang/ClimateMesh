@@ -1,6 +1,6 @@
 # Live demo: one real leaf node in the mesh (3 minutes)
 
-The story for a judging panel: a real Pico W leaf measures water in a tub on the
+The story for a judging panel: a real Pico 2 W leaf measures water in a tub on the
 table, and the mesh decides what that water means. On its own it is treated as
 a possible sensor fault; when its neighbours agree, it becomes a corroborated
 flood with an action plan; when it dries, it is safe again.
@@ -37,7 +37,7 @@ scores every 3 seconds, and the dashboard refreshes every 2 seconds.
 
 ## The script
 
-**0:00 to 0:30. Introduce the leaf.** "This Pico W is a real sensor: it measures
+**0:00 to 0:30. Introduce the leaf.** "This Pico 2 W is a real sensor: it measures
 the distance down to the water and counts rain, and it stands in for Regent's
 Canal. The other 19 nodes are our digital twin." Point at the node's
 **Physical Sensor** badge, then at **Digital Twin (Demo)** on the others. On

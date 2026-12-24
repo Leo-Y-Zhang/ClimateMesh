@@ -194,7 +194,7 @@ readings = get_latest_readings_per_node()
 risks = get_risk_scores()
 alerts = get_alerts(limit=40)
 run_meta = get_latest_run_meta() or {}
-# The Pico W leaf node's latest poll, written by the engine (docs/leaf_node.md).
+# The Pico 2 W leaf node's latest poll, written by the engine (docs/leaf_node.md).
 leaf_status = read_leaf_status()
 leaf_node_id = (leaf_status or {}).get("node_id")
 
@@ -466,7 +466,7 @@ with tabs[2]:
             st.caption(f"This node's values are {source_label(row['source']).lower()} — "
                        "not a physical-sensor measurement.")
         elif row["quality_flag"] == "estimated" and node_id == leaf_node_id:
-            st.caption("Physical sensor reading from the Pico W leaf node: its water level "
+            st.caption("Physical sensor reading from the Pico 2 W leaf node: its water level "
                        "is measured (depth and rain). The leaf does not measure the other "
                        "channels, so the row is flagged `estimated` rather than `ok`.")
         elif row["quality_flag"] == "estimated":
@@ -647,7 +647,7 @@ with tabs[5]:
             ("Air-quality sensor", "Not chosen yet")]
     ]), hide_index=True, use_container_width=True)
     _leaf = leaf_panel(leaf_status)
-    st.markdown("### Leaf node (Pico W)")
+    st.markdown("### Leaf node (Pico 2 W)")
     {"success": st.success, "info": st.info, "warning": st.warning}[_leaf["tone"]](_leaf["headline"])
     if _leaf["rows"]:
         st.dataframe(pd.DataFrame(_leaf["rows"]), hide_index=True, use_container_width=True)
