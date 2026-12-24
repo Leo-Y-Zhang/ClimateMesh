@@ -31,6 +31,7 @@ from data.database import (
     insert_risk_score,
 )
 from backend.risk_engine import compute_all
+from sensors.base import VALID_QUALITY_FLAGS
 from sensors.simulated_adapter import SimulatedAdapter
 
 
@@ -56,6 +57,16 @@ def test_empty_and_stale_data():
         assert not is_fresh({**row, key: None}, now)
     assert is_fresh(row, now + timedelta(seconds=30))
     assert not is_fresh({**row, "quality_flag": "stale"}, now)
+
+
+@pytest.mark.parametrize("flag", VALID_QUALITY_FLAGS)
+def test_a_silent_sensor_is_never_shown_as_a_level(flag):
+    """A dead sensor's place is filled from the simulation and flagged "missing":
+    the street screen must say it has no data, not show that value as SAFE."""
+    now = datetime.now(timezone.utc)
+    row = {"timestamp": now.isoformat(), "risk_timestamp": now.isoformat(),
+           "level": "SAFE", "quality_flag": flag}
+    assert is_fresh(row, now) is (flag in ("ok", "estimated"))
 
 
 def test_rotation_prioritizes_top_three_and_pins():

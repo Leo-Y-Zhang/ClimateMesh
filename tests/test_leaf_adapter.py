@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.risk_engine import _water_sub
+from backend.risk_engine import UNCORROBORATED, _water_sub, compute_all, maybe_alert
 from config.nodes import NODES_BY_ID
 from sensors import api_adapter, history_adapter
 from sensors.api_adapter import ApiUnavailable, _water_level_proxy
@@ -357,6 +357,15 @@ def test_a_leaf_that_never_answered_is_never_hardware(tmp_path):
 def test_the_flood_level_is_where_the_engine_turns_critical():
     assert _water_sub(FLOOD_LEVEL_M) == pytest.approx(80.0)     # the CRITICAL band edge
     assert _water_sub(MAX_LEVEL_M) == pytest.approx(100.0)
+
+
+def test_the_only_leaf_to_see_a_flood_still_raises_an_alert(tmp_path, detector):
+    """A flood no neighbour sees is damped, never silenced: at the site's own flood
+    depth the score is 60.0, the WARNING edge, so any stronger damping loses it."""
+    readings = bench(ScriptedLeaf(leaf_payload(depth=10.0)), tmp_path).read_all("normal", 0.0)
+    risk = next(r for r in compute_all(readings, detector) if r["node_id"] == NODE)
+    assert risk["corroboration"] == UNCORROBORATED
+    assert maybe_alert(node_reading(readings), risk) is True
 
 
 def test_the_depth_scale_runs_from_the_dry_baseline_to_the_flood_depth():

@@ -644,7 +644,8 @@ ClimateMesh/
 
 ## Known limitations (honest by design)
 
-We label exactly what this is and is not, so judges never have to guess:
+We label exactly what this is and is not, so judges never have to guess. What it promises,
+the rules the code keeps and what could go wrong are on one page: [PRINCIPLES.md](PRINCIPLES.md).
 
 - **The node layout is illustrative.** The 20 demo nodes sit at well-known
   Greater London public landmarks, chosen to exercise the environment types
