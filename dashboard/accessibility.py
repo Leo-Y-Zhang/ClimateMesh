@@ -13,7 +13,7 @@ import unicodedata
 
 from backend.playbooks import playbook_for
 from backend.risk_engine import alert_type_for
-from dashboard.formatting import node_name, score_text
+from dashboard.formatting import name_list, node_name, score_text, without_a_reading
 from dashboard.offline_map import BAND_COLOURS, BANDS
 
 PALETTES: dict[str, dict[str, str]] = {
@@ -93,8 +93,12 @@ def spoken_summary(rows: list[dict]) -> str:
     acting = sorted((r for r in rows if r.get("level") in ("WARNING", "CRITICAL")),
                     key=lambda r: (-float(r["score"]), str(r.get("node_id", ""))))
     watched = f"{len(rows)} {'place is' if len(rows) == 1 else 'places are'} being watched."
+    quiet = [_plain_text(name) for name in without_a_reading(rows)]
+    if quiet:
+        watched += f" There is no good reading now from {name_list(quiet)}. Check the sensor there."
     if not acting:
-        return f"Nothing needs action now. {watched}"
+        return (f"No place with a good reading needs action now. {watched}" if quiet
+                else f"Nothing needs action now. {watched}")
     sentences = [watched]
     for row in acting[:3]:
         name = _plain_text(node_name(row["node_id"]))

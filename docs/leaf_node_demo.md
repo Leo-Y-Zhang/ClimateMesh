@@ -74,9 +74,10 @@ still in the flood scenario: "The leaf's own measurement drives its node. No
 water there, no alarm there." Then click **Normal**: everything is SAFE.
 
 **2:50 to 3:00. Close on honesty.** "Every reading says where it came from. If I
-unplug the leaf, within 15 seconds its node is marked stale, and after a minute
-it goes back to the digital twin, marked missing. It is never called a physical
-sensor without a real answer behind it."
+unplug the dry leaf, within 15 seconds its node is marked stale, and after a minute
+it goes back to the digital twin, marked missing, and an alert says 'check the
+sensor'. If I unplug it while the water is up, the last level stays, marked stale:
+silence is never read as safe."
 
 ## What happens exactly
 

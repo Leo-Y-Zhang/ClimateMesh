@@ -28,7 +28,8 @@ from dashboard.accessibility import (
     PALETTES, band_scale, read_aloud_html, sms_alert, spoken_summary,
 )
 from dashboard.formatting import (
-    age_phrase, age_seconds, corroboration_line, node_name as _node_name, score_text,
+    age_phrase, age_seconds, corroboration_line, no_reading_line, node_name as _node_name,
+    score_text, without_a_reading,
 )
 from dashboard.leaf_panel import leaf_panel, read_status as read_leaf_status
 from dashboard.offline_map import BAND_COLOURS, offline_map as _offline_map
@@ -125,6 +126,9 @@ def _act_now(merged: pd.DataFrame, alerts: list[dict]) -> None:
     who found the red node still had nowhere to go.
     """
     acting = _by_risk(merged[merged["level"].isin(ACTING_LEVELS)])
+    if acting.empty and without_a_reading(merged.to_dict("records")):
+        st.info("No node with a good reading is at WARNING or CRITICAL.")
+        return
     if acting.empty:
         st.success("**Nothing to act on.** No node is at WARNING or CRITICAL. "
                    "The map below shows the current score at every node.")
@@ -258,6 +262,9 @@ with banner:
                            "engine (`run.py`) is still running before acting on it.")
             else:
                 st.caption(_line)
+    _quiet = no_reading_line(readings)
+    if _quiet:
+        st.warning(_quiet)
     if sources_present:
         quality_present = (sorted(readings_df["quality_flag"].unique())
                            if not readings_df.empty else [])

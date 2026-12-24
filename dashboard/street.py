@@ -31,6 +31,7 @@ from dashboard.street_helpers import (
     london_time,
     mesh_status,
     multiplier_sentences,
+    no_reading_words,
     rotation_interval,
     rotation_order,
     select_node,
@@ -144,6 +145,7 @@ html, body {margin:0;overflow-x:hidden}
 .street .mesh-status {font-size:inherit;color:var(--muted);line-height:1.2}
 .empty {justify-content:center;align-items:center;text-align:center;gap:4vh}
 .empty h1 {font-size:clamp(34px,5vw,90px)}
+.street.empty p {font-size:clamp(22px,3vw,50px);line-height:1.35;max-width:26em}
 .empty code {font:inherit;font-size:clamp(20px,3vw,50px);background:var(--surface);
  color:var(--ink);padding:12px;white-space:normal}
 @media (orientation:landscape) and (max-height:600px) {
@@ -323,7 +325,9 @@ def render() -> None:
     row = select_node(rows, elapsed, pinned)
     large = " large" if st.query_params.get("large") == "1" else ""
     if not row or not is_fresh(row):
+        words = no_reading_words(row) if row else None
         content = (
+            f"<h1>{esc(words[0])}</h1><p>{esc(words[1])}</p>" if words else
             "<h1>No fresh data: is the engine running?</h1>"
             "<code>python run.py --mode auto</code>"
         )

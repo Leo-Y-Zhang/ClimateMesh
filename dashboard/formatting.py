@@ -58,6 +58,33 @@ def age_phrase(seconds: float) -> str:
     return f"{hours} h {minutes:02d} min ago"
 
 
+def without_a_reading(rows: list[dict]) -> list[str]:
+    """Names of the places whose data is flagged "stale" or "missing"."""
+    return [node_name(r["node_id"]) for r in rows
+            if r.get("quality_flag") in ("stale", "missing")]
+
+
+def name_list(names: list[str], most: int = 3) -> str:
+    """'A', 'A and B', 'A, B, C and 4 more places'."""
+    extra = len(names) - most
+    parts = names[:most] + ([f"{extra} more place{'' if extra == 1 else 's'}"] if extra > 0 else [])
+    return " and ".join(filter(None, [", ".join(parts[:-1]), parts[-1]]))
+
+
+def no_reading_line(rows: list[dict]) -> str:
+    """Warn that a place has no good reading now; "" when every place has one.
+
+    Such a place still has a score and a colour on the map. A calm colour that
+    nobody measured is the most dangerous thing this dashboard could show.
+    """
+    names = without_a_reading(rows)
+    if not names:
+        return ""
+    return (f"**No good reading now from {name_list(names)}.** The score there is old or an "
+            "estimate, so SAFE does not mean that it is safe. Check the "
+            "sensor and its connection.")
+
+
 def _count(value) -> int:
     """A stored count as an int, treating NULL, NaN and junk as zero.
 

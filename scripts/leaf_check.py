@@ -28,8 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.nodes import NODES_BY_ID
 from sensors.base import MEASUREMENT_FIELDS
 from sensors.leaf_adapter import (
-    LeafConfig, LeafError, LeafNodeAdapter, address_problem, fetch, leaf_water_level,
-    load_config, london_today, parse_payload,
+    LeafConfig, LeafError, LeafNodeAdapter, address_problem, depth_problem, fetch,
+    leaf_water_level, load_config, london_today, parse_payload,
 )
 from sensors.simulated_adapter import SimulatedAdapter
 
@@ -78,7 +78,8 @@ def check(config: LeafConfig, out=print) -> int:
     reading = next(r for r in adapter.read_all("none", 0.0) if r["node_id"] == config.node_id)
     level, used = leaf_water_level(NODES_BY_ID[config.node_id]["environment"], payload, config,
                                    london_today())
-    depth = (f"none ({payload['health']['distance']})" if payload["depth_cm"] is None
+    no_depth = depth_problem(payload)
+    depth = (f"none ({no_depth})" if no_depth
              else f"{payload['depth_cm']:.1f} cm (this site floods at {config.flood_depth_cm:g} cm)")
     out("  Checks         : passed")
     out(f"  Water depth    : {depth}")
@@ -94,6 +95,10 @@ def check(config: LeafConfig, out=print) -> int:
         out("  The leaf measures the water level only; the node's other channels")
         out("  are estimates, so the reading is flagged quality_flag='estimated'.")
         return 0
+    if no_depth:
+        out(f"  RESULT: {NO_ANSWER} - the leaf answered, but it cannot measure the water depth")
+        out(f"  ({no_depth}: see Troubleshooting in docs/leaf_node.md).")
+        return 1
     out(f"  RESULT: {NO_ANSWER} - the leaf answered, but its reading was measured "
         f"{payload['age_s']:g} s ago, more than the {config.fresh_s:g} s allowed.")
     return 1

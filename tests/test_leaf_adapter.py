@@ -278,8 +278,9 @@ def test_the_firmware_payload_passes_validation_in_every_state():
 # --- Freshness, staleness and replays -------------------------------------------------
 
 def test_live_then_stale_then_fallback_as_the_leaf_goes_quiet(tmp_path):
+    """A dry leaf. Water that was up is kept: tests/test_never_calm_without_data.py."""
     clock = Clock()
-    fetch = ScriptedLeaf(leaf_payload(depth=6.0, seq=1))
+    fetch = ScriptedLeaf(leaf_payload(depth=0.0, seq=1))
     adapter = bench(fetch, tmp_path, clock)
     first = node_reading(adapter.read_all("normal", 0.0))
     assert (first["source"], first["quality_flag"]) == ("hardware", "estimated")
