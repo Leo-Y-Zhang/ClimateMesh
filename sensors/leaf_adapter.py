@@ -52,10 +52,13 @@ beyond the dry ground (a knocked sensor). None of them means "dry":
 
 One reading alone decides nothing. A depth counts once a second one has come, and
 then the middle one of the last three is "the last depth", so a flood is seen one
-reading (2 s) later. After an answer without a depth a level falls only on three
-depths in a row. Only the first depth after a start of the hub counts at once. What
-this cannot tell from water: something in the beam for two readings or more. What it
-misses: water that rises over the sensor in under about 5 s, seen once at most.
+reading (2 s) later. With answers without a depth in between, the second one has to
+come within 15 s, or within 60 s if both agree to 3 cm and nothing sat on the sensor
+("too_close") in between; until a depth counts, the wait for "check the sensor" goes
+on. After an answer without a depth a level falls only on three depths in a row. Only
+the first depth after a start of the hub counts at once. What this cannot tell from
+water: something in the beam for two readings or more. What it misses: water that
+rises over the sensor in under about 5 s, seen once at most.
 
 "Wet" is deeper than ``dry_depth_cm``. "Rising" is ``RISE_CM`` or more above the
 lowest depth of the ten minutes up to the last one (after a longer silence: above
@@ -106,6 +109,7 @@ RISE_WINDOW_S = 600.0
 # reading (2 s) later. After a gap, a level falls only on this many depths in a row.
 IN_A_ROW = 3
 AGREE_S = 15.0               # with answers without a depth in between, how far apart two may be
+ALIKE_S, ALIKE_CM = 60.0, 3.0   # or this far, if they agree: a sensor that hears only now and then
 # No water level explains a surface further away than the dry ground by more than
 # both of these. Very cold air alone reads about 5% long; the pings are good to 0.3 cm.
 BEYOND_DRY_CM = 3.0
@@ -485,6 +489,8 @@ class LeafNodeAdapter(SensorAdapter):
         self._depths: list[tuple[float, float]] = []   # (when, cm): ten minutes up to the last
         self._heard: list[tuple[float, float]] = []    # the last three as they came in
         self._in_a_row = 0                             # answers with a depth since one without
+        self._why = "no_signal"                         # the last reason for no depth
+        self._covered = -math.inf                      # when it last answered "too_close"
         self._reached = False                          # rising water came too close to measure
         self._rain = {"day": None, "before": 0.0, "last": 0.0}   # mm counted today
         self._rain_level = 0.0
@@ -569,14 +575,14 @@ class LeafNodeAdapter(SensorAdapter):
         self._last = {"payload": payload, "measured_at": now - payload["age_s"],
                       "measured_utc": measured_utc.isoformat()}
         no_depth, today = depth_problem(payload), self._today()
-        for name, wrong in (("depth", no_depth is not None),
+        counted = self._remember_depth(payload, no_depth)
+        for name, wrong in (("depth", no_depth is not None or (not counted and "depth" in self._since)),
                             ("rain", payload["health"]["rain_switch"] != "ok"),
                             ("clock", not _right_day(payload, today))):
             if wrong:
                 self._since.setdefault(name, now)
             else:
                 self._since.pop(name, None)
-        self._remember_depth(payload, no_depth)
         self._rain_level = _water_level_proxy(self._environment,
                                               self._rain_so_far(payload, today, now))
 
@@ -584,16 +590,19 @@ class LeafNodeAdapter(SensorAdapter):
         """True once a problem has been in every answer for more than ``stale_s``."""
         return now - self._since.get(problem, now) > self.config.stale_s
 
-    def _remember_depth(self, payload: dict, no_depth: str | None) -> None:
+    def _remember_depth(self, payload: dict, no_depth: str | None) -> bool:
+        """Take in a depth; False when there is none, or a lone one that does not count yet."""
         if no_depth is None:
             when, cm = self._last["measured_at"], payload["depth_cm"]
             self._in_a_row += 1
             others = [d for d in self._heard
-                      if self._in_a_row > 1 or when - d[0] <= AGREE_S][-2:]
+                      if self._in_a_row > 1 or when - d[0] <= AGREE_S
+                      or (when - d[0] <= ALIKE_S and abs(cm - d[1]) <= ALIKE_CM
+                          and d[0] > self._covered)][-2:]
             self._heard = others + [(when, cm)]
             if self._depths:
                 if not others:
-                    return                       # a lone one: wait for the next, 2 s later
+                    return False                 # a lone one: wait for the next, 2 s later
                 before = self._depths[-1][1]
                 cm = sorted([before, *(d for _, d in self._heard)][-3:])[1]
                 if self._in_a_row < IN_A_ROW:
@@ -602,13 +611,16 @@ class LeafNodeAdapter(SensorAdapter):
             self._depths.append((when, cm))
             if self._in_a_row >= IN_A_ROW:
                 self._reached = False
-            return
-        self._in_a_row = 0
+            return True
+        self._in_a_row, self._why = 0, no_depth
+        if no_depth == "too_close":
+            self._covered = self._last["measured_at"]
         if no_depth == "too_close" and self._depths:
             last = self._depths[-1][1]
             rise = last - min(cm for _, cm in self._depths)
             if last > self.config.dry_depth_cm and rise >= RISE_CM:
                 self._reached = True
+        return False
 
     def _rain_so_far(self, payload: dict, today: str, now: float) -> float:
         """Rain today in mm. A count that goes back never takes away rain already counted.
@@ -637,7 +649,7 @@ class LeafNodeAdapter(SensorAdapter):
                     "it has not answered yet" if silent else
                     "the water was rising, and now something is right in front of it. "
                     "It may be the water" if self._reached else
-                    _NO_DEPTH[depth_problem(self._last["payload"])])
+                    _NO_DEPTH[self._why])
             found.append(what + (
                 ". We do not know if there is water there now"
                 if self.state in ("waiting", "fallback") else

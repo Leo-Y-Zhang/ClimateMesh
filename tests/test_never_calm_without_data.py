@@ -185,6 +185,7 @@ def test_lone_echoes_far_apart_do_not_add_up(leaf):
         assert leaf.depth(25.0)["water_level"] < CALM_LEVEL_M
         for _ in range(8):
             assert leaf.blind("too_close")["water_level"] < CALM_LEVEL_M
+    assert len(leaf.messages()) == 1                                  # check the sensor
 
 
 def test_a_flood_counts_one_reading_later_even_if_every_other_round_hears_nothing(leaf):
@@ -195,6 +196,44 @@ def test_a_flood_counts_one_reading_later_even_if_every_other_round_hears_nothin
     leaf.depth(14.0)
     leaf.blind("no_echo")
     assert leaf.depth(14.0)["water_level"] == level_at(14.0)
+
+
+@pytest.mark.parametrize("gap", [16, 20, 40, 60])
+def test_a_flood_measured_only_now_and_then_is_seen(leaf, gap):
+    """30 cm of water, one depth every 16 to 60 s and no echo in between: the second depth that agrees counts."""
+    flood(leaf, 0, 0)
+    for _ in range(3):
+        for _ in range(gap // 2 - 1):
+            leaf.blind("too_far")
+        reading = leaf.depth(30)
+    assert reading["water_level"] == level_at(30)
+    for _ in range(gap // 2 - 1):
+        assert leaf.blind("too_far")["water_level"] == level_at(30)
+
+
+def test_depths_now_and_then_that_do_not_agree_are_a_sensor_to_check(leaf):
+    """A lone depth that does not count must not start the minute of "check the sensor" again."""
+    flood(leaf, 0, 0)
+    for cm in (12, 30, 4, 22, 9, 35):
+        for _ in range(9):
+            leaf.blind("too_far")
+        assert leaf.depth(cm)["water_level"] <= CALM_LEVEL_M
+    assert leaf.messages() == ["Check the sensor at Regent's Canal (Little Venice): it sees nothing in "
+                               "range. We do not know if there is water there now."]
+    leaf.depth(0)
+    leaf.depth(0)
+    assert leaf.messages() == []
+
+
+def test_a_lone_echo_does_not_send_the_same_alert_in_other_words(leaf):
+    """An alert in new words goes out at once, not after 15 minutes: an insect with stray echoes sent 50 more a day."""
+    flood(leaf, 0, 0)
+    for _ in range(35):
+        leaf.blind("too_close")
+    first = leaf.messages()
+    assert len(first) == 1
+    leaf.depth(20.0)
+    assert leaf.messages() == first
 
 
 def test_the_first_depth_after_a_start_of_the_hub_counts_at_once(leaf):

@@ -56,8 +56,10 @@ yet run on the real parts. Step 5 below is the first real power-on.
    reading alone changes nothing: the middle one of the last three depths counts,
    so an insect that crosses the beam and then sits on the sensor raises no level,
    and a stray "dry" echo under water ends none. A flood is seen one reading
-   (2 seconds) later for it. Something in the beam for two readings or more still
-   counts as water.
+   (2 seconds) later for it. A sensor that hears the water only now and then is
+   believed when two depths within a minute agree to 3 cm and nothing sat on the
+   sensor in between. Something in the beam
+   for two readings or more still counts as water.
    After 60 seconds without a depth an alert says "Check the sensor". The full
    table is at the top of `sensors/leaf_adapter.py`.
 
