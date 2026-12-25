@@ -53,13 +53,13 @@ yet run on the real parts. Step 5 below is the first real power-on.
    up when the leaf stopped answering or its sensor stopped seeing, the last
    level is kept, flagged `stale`, until there is a depth again. If the water was
    rising and is now too close to measure, the node shows the highest level. One
-   reading alone changes nothing: the middle one of the last three depths counts,
-   so an insect that crosses the beam and then sits on the sensor raises no level,
-   and a stray "dry" echo under water ends none. A flood is seen one reading
-   (2 seconds) later for it. A sensor that hears the water only now and then is
-   believed when two depths within a minute agree to 3 cm and nothing sat on the
-   sensor in between. Something in the beam
-   for two readings or more still counts as water.
+   reading alone changes nothing, except the first one after the hub starts: the
+   middle one of the last three depths counts, so an insect that crosses the beam
+   and then sits on the sensor raises no level, and a stray "dry" echo under water
+   ends none. A flood is seen one reading (2 seconds) later for it. A sensor that
+   hears the water only now and then is believed when two depths within a minute
+   agree to 3 cm and nothing sat on the sensor in between. Something in the beam for
+   two readings or more still counts as water.
    After 60 seconds without a depth an alert says "Check the sensor". The full
    table is at the top of `sensors/leaf_adapter.py`.
 
