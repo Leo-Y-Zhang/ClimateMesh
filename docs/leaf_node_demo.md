@@ -32,8 +32,8 @@ risk engine and fails if any of them stops being true.
 6. On the dashboard: scenario **Normal**, the **Live Map** tab open. Have a jug
    with enough water for 6 to 7 cm in your tub, and a towel.
 
-Changes appear within about 5 to 8 seconds: the engine reads every 2 seconds,
-scores every 3 seconds, and the dashboard refreshes every 2 seconds.
+Changes appear within about 7 to 10 seconds: the engine reads every 2 seconds,
+believes a new depth when the next reading agrees, scores every 3 seconds, and the dashboard refreshes every 2 seconds.
 
 ## The script
 
@@ -74,9 +74,10 @@ still in the flood scenario: "The leaf's own measurement drives its node. No
 water there, no alarm there." Then click **Normal**: everything is SAFE.
 
 **2:50 to 3:00. Close on honesty.** "Every reading says where it came from. If I
-unplug the leaf, within 15 seconds its node is marked stale, and after a minute
-it goes back to the digital twin, marked missing. It is never called a physical
-sensor without a real answer behind it."
+unplug the dry leaf, within 15 seconds its node is marked stale, and after a minute
+it goes back to the digital twin, marked missing, and an alert says 'check the
+sensor'. If I unplug it while the water is up, the last level stays, marked stale:
+silence is never read as safe."
 
 ## What happens exactly
 

@@ -30,10 +30,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 # Force UTF-8 console output so plain-English alerts (with °, —, etc.) render
@@ -47,14 +49,17 @@ for _stream in (sys.stdout, sys.stderr):
 sys.path.insert(0, str(Path(__file__).parent))
 
 from ai.anomaly_model import AnomalyDetector
-from backend.risk_engine import compute_all, maybe_alert, run_risk_engine
+from backend.playbooks import playbook_text
+from backend.risk_engine import (
+    ALERT_COOLDOWN_SECONDS, compute_all, maybe_alert, run_risk_engine,
+)
 from data.database import (
-    clear_old_data, get_latest_readings_per_node, init_db, insert_readings,
+    clear_old_data, get_latest_readings_per_node, init_db, insert_alert, insert_readings,
     insert_risk_score, record_run_start,
 )
 from sensors import create_adapter
 from sensors.api_adapter import ApiUnavailable
-from sensors.base import utc_now_iso
+from sensors.base import MEASUREMENT_FIELDS, utc_now_iso
 from simulation.scenarios import SCENARIOS
 
 DEMO_CONTROL_PATH = Path(__file__).parent / "data" / "demo_control.json"
@@ -115,21 +120,52 @@ def _banner(mode: str, scenario: str, judge: bool, source: str, notes: list[str]
     print("-" * 60)
 
 
+def flag_missing_numbers(readings: list[dict]) -> list[dict]:
+    """Flag a reading "missing" if any of its numbers is not one, whatever adapter made it.
+
+    The engine scores "no number" as 0, which reads as calm.
+    """
+    return [r if all(math.isfinite(r[field]) for field in MEASUREMENT_FIELDS)
+            else dict(r, quality_flag="missing") for r in readings]
+
+
+def raise_sensor_alerts(adapter, raised: dict, now: float) -> int:
+    """Alert "check the sensor" for every sensor its adapter has lost; returns how many.
+
+    ``raised`` remembers when each message last went out, so it repeats only after
+    the usual cooldown. The severity "info" ranks below the engine's own alerts:
+    a lost sensor can never hold back the "sensor-check" of one that sees a flood.
+    """
+    count = 0
+    for problem in getattr(adapter, "sensor_problems", list)():
+        if now - raised.get(problem, -math.inf) < ALERT_COOLDOWN_SECONDS:
+            continue
+        raised[problem] = now
+        node_id, message = problem
+        insert_alert(node_id, "sensor-check", message, "info", scenario="observed",
+                     playbook=playbook_text("sensor-check"), source="hardware",
+                     is_simulated=False)
+        count += 1
+    return count
+
+
 def run_once(adapter, detector, scenario: str, tick: float) -> dict:
     """Run a single read -> risk -> alert cycle. Returns a small summary."""
-    readings = adapter.read_all(scenario, tick)
+    readings = flag_missing_numbers(adapter.read_all(scenario, tick))
     insert_readings(readings)
     latest = get_latest_readings_per_node()
     results = compute_all(latest, detector)
     by_id = {r["node_id"]: r for r in results}
-    alerts = 0
+    alerts = raise_sensor_alerts(adapter, {}, time.monotonic())
     for reading in latest:
         risk = by_id[reading["node_id"]]
         insert_risk_score(risk)
         if maybe_alert(reading, risk):
             alerts += 1
     avg = sum(r["score"] for r in results) / len(results) if results else 0.0
-    return {"nodes": len(readings), "avg_risk": round(avg, 1), "alerts": alerts}
+    unread = sum(r["quality_flag"] in ("stale", "missing") for r in latest)
+    return {"nodes": len(readings), "avg_risk": round(avg, 1), "alerts": alerts,
+            "no_good_reading": unread}
 
 
 async def _sensor_loop(adapter, default_scenario: str, judge: bool, interval: float):
@@ -142,9 +178,9 @@ async def _sensor_loop(adapter, default_scenario: str, judge: bool, interval: fl
     last good readings are re-stamped ``quality_flag="stale"`` and the loop
     tries again next tick.
     """
-    import time
     start = time.time()
     last_good: list[dict] = []
+    raised: dict = {}
     while True:
         scenario = _read_scenario(default_scenario)
         tick = _JUDGE_TICK if judge else (time.time() - start)
@@ -161,7 +197,8 @@ async def _sensor_loop(adapter, default_scenario: str, judge: bool, interval: fl
             print(f"[Sensors] live read failed ({e}); re-using last readings as STALE")
             readings = [dict(r, quality_flag="stale", timestamp=utc_now_iso())
                         for r in last_good]
-        insert_readings(readings)
+        insert_readings(flag_missing_numbers(readings))
+        raise_sensor_alerts(adapter, raised, time.monotonic())
         await asyncio.sleep(interval)
 
 
@@ -263,7 +300,7 @@ def main(argv=None) -> int:
             adapter.cleanup()
             print(f"[once] mode={args.mode} scenario={scenario} source={source} "
                   f"nodes={summary['nodes']} avg_risk={summary['avg_risk']} "
-                  f"alerts={summary['alerts']}")
+                  f"alerts={summary['alerts']} no_good_reading={summary['no_good_reading']}")
             return 0
 
         asyncio.run(main_async(args, adapter, detector, source, notes))

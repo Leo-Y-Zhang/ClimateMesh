@@ -36,7 +36,7 @@ def configure_charts() -> None:
 
 def band_html(band: str, colours: dict[str, str]) -> str:
     """A palette-aware marker with a band word for readers who cannot see colour."""
-    colour = colours.get(band, "#697580")
+    colour = colours.get(str(band).split(" (")[0], "#697580")     # "WARNING (old data)"
     return (f'<span class="risk-band"><span class="band-dot" aria-hidden="true" '
             f'style="background:{colour}"></span>{escape(str(band))}</span>')
 

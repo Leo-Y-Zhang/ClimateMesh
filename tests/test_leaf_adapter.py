@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.risk_engine import _water_sub
+from backend.risk_engine import UNCORROBORATED, _water_sub, compute_all, maybe_alert
 from config.nodes import NODES_BY_ID
 from sensors import api_adapter, history_adapter
 from sensors.api_adapter import ApiUnavailable, _water_level_proxy
@@ -278,8 +278,9 @@ def test_the_firmware_payload_passes_validation_in_every_state():
 # --- Freshness, staleness and replays -------------------------------------------------
 
 def test_live_then_stale_then_fallback_as_the_leaf_goes_quiet(tmp_path):
+    """A dry leaf. Water that was up is kept: tests/test_never_calm_without_data.py."""
     clock = Clock()
-    fetch = ScriptedLeaf(leaf_payload(depth=6.0, seq=1))
+    fetch = ScriptedLeaf(leaf_payload(depth=0.0, seq=1))
     adapter = bench(fetch, tmp_path, clock)
     first = node_reading(adapter.read_all("normal", 0.0))
     assert (first["source"], first["quality_flag"]) == ("hardware", "estimated")
@@ -325,10 +326,11 @@ def test_a_restarted_leaf_is_accepted_but_its_old_session_is_not(tmp_path):
     fetch = ScriptedLeaf(leaf_payload(depth=6.0, seq=40, boot_id="aaaaaaaa"))
     adapter = bench(fetch, tmp_path, clock)
     adapter.read_all("normal", 0.0)
-    fetch.answers = [leaf_payload(depth=2.0, seq=1, boot_id="bbbbbbbb")]   # rebooted
-    clock.t += 2
-    adapter.read_all("normal", 0.0)
-    assert adapter.last_error is None
+    for seq in (1, 2, 3):                                                  # rebooted
+        fetch.answers = [leaf_payload(depth=2.0, seq=seq, boot_id="bbbbbbbb")]
+        clock.t += 2
+        adapter.read_all("normal", 0.0)
+        assert adapter.last_error is None
     fetch.answers = [leaf_payload(depth=9.0, seq=41, boot_id="aaaaaaaa")]  # an old answer
     clock.t += 2
     reading = node_reading(adapter.read_all("normal", 0.0))
@@ -357,6 +359,15 @@ def test_a_leaf_that_never_answered_is_never_hardware(tmp_path):
 def test_the_flood_level_is_where_the_engine_turns_critical():
     assert _water_sub(FLOOD_LEVEL_M) == pytest.approx(80.0)     # the CRITICAL band edge
     assert _water_sub(MAX_LEVEL_M) == pytest.approx(100.0)
+
+
+def test_the_only_leaf_to_see_a_flood_still_raises_an_alert(tmp_path, detector):
+    """A flood no neighbour sees is damped, never silenced: at the site's own flood
+    depth the score is 60.0, the WARNING edge, so any stronger damping loses it."""
+    readings = bench(ScriptedLeaf(leaf_payload(depth=10.0)), tmp_path).read_all("normal", 0.0)
+    risk = next(r for r in compute_all(readings, detector) if r["node_id"] == NODE)
+    assert risk["corroboration"] == UNCORROBORATED
+    assert maybe_alert(node_reading(readings), risk) is True
 
 
 def test_the_depth_scale_runs_from_the_dry_baseline_to_the_flood_depth():

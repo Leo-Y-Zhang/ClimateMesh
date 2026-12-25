@@ -24,6 +24,15 @@ _DISTANCE_PROBLEMS = {
     "no_echo": "no echo came back: nothing within range, or a soft or tilted surface",
     "too_close": "something is within 3 cm of the sensor, its blind zone",
     "too_far": "nothing within range of the sensor",
+    "moved": "the surface is further away than the dry ground: the sensor may have been "
+             "knocked, or the dry distance has to be measured again",
+}
+# What its node does while the leaf answers without a depth, by the engine's state.
+_WITHOUT_DEPTH = {
+    "live": "its node goes by the last depths",
+    "stale": "its node re-uses the last level, flagged stale",
+    "held": "its node keeps the last high level, flagged stale, until there is a depth again",
+    "fallback": "its node is back on its normal source, flagged missing",
 }
 
 
@@ -74,9 +83,11 @@ def _rows(status: dict, now: datetime) -> list[dict]:
     reading = status.get("reading")
     if isinstance(reading, dict):
         flood = status.get("flood_depth_cm")
+        no_depth = status.get("no_depth") or (
+            reading["health"]["distance"] if reading["depth_cm"] is None else None)
         depth = (f"{reading['depth_cm']:.1f} cm (this site floods at {flood:.1f} cm)"
-                 if reading["depth_cm"] is not None else
-                 "no depth: " + _DISTANCE_PROBLEMS.get(reading["health"]["distance"], "unknown"))
+                 if no_depth is None else
+                 "no depth: " + _DISTANCE_PROBLEMS.get(no_depth, "unknown"))
         rain = (f"{reading['tips_total']} tips: {reading['rain_today_mm']:.2f} mm today, "
                 f"{reading['rain_60min_mm']:.2f} mm in the last hour")
         if reading["rain_day"].startswith("boot"):
@@ -89,7 +100,8 @@ def _rows(status: dict, now: datetime) -> list[dict]:
         rows.append(("Rain gauge", rain))
         if status.get("water_level_m") is not None:
             rows.append(("Water level used",
-                         f"{status['water_level_m']:.2f} m, from the {status.get('water_from')}"))
+                         f"{status['water_level_m']:.2f} m, from the {status.get('water_from')}"
+                         + ("" if status.get("state") == "live" else ", old")))
         rows += [("Health", _health(reading)),
                  ("Board", f"{reading['board']}, reading #{reading['seq']}, "
                            f"up {age_phrase(reading['uptime_s']).removesuffix(' ago')}")]
@@ -125,6 +137,14 @@ def _panel(status: dict | None, now: datetime) -> dict:
             "is `run.py` running in leaf, leaf-bench or auto mode? The last known state is below.")}
     reading_age = _since(_age(status.get("last_reading_utc"), now))
     state = status.get("state")
+    if status.get("no_depth") and not status.get("last_error") and state in _WITHOUT_DEPTH:
+        return {"tone": "warning", "rows": rows, "headline": (
+            "Leaf node answers, but gives no water depth: "
+            f"{_DISTANCE_PROBLEMS[status['no_depth']]}. Until it does, {_WITHOUT_DEPTH[state]}.")}
+    if state == "held":
+        return {"tone": "warning", "rows": rows, "headline": (
+            "Leaf node not answering: the water was up, so its node keeps the last level "
+            f"measured, from {reading_age}, flagged stale, until the leaf answers.{problem}")}
     if state == "live":
         return {"tone": "success", "rows": rows, "headline": (
             f"Leaf node live: last reading {reading_age} from {status.get('address')}.")}

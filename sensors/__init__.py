@@ -104,7 +104,9 @@ def _with_leaf(base: SensorAdapter, notes: list[str], seed: int,
     if adapter.probe():
         notes.append(f"{prefix}Physical {where} answered: that node uses its measured water level.")
     else:
-        notes.append(f"{prefix}The {where} is not answering yet ({adapter.last_error}); that "
+        why = (f"is not answering yet ({adapter.last_error})" if adapter.last_error else
+               "answers, but has not just measured a water depth")
+        notes.append(f"{prefix}The {where} {why}; that "
                      "node uses its normal source, flagged missing, until it does.")
     return adapter, notes
 

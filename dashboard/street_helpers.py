@@ -6,7 +6,7 @@ import math
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from dashboard.formatting import age_seconds
+from dashboard.formatting import age_seconds, node_name
 
 
 def join_nodes(readings: list[dict], risks: list[dict]) -> list[dict]:
@@ -51,6 +51,23 @@ def is_fresh(row: dict, now: datetime | None = None) -> bool:
         and age <= 30
         and row.get("quality_flag") not in ("stale", "missing")
     )
+
+
+def no_reading_words(row: dict, now: datetime | None = None) -> tuple[str, str] | None:
+    """(heading, sentence) for a place whose sensor or feed gives no good reading.
+
+    None if the reading is good, or if nothing at all has arrived lately: then it
+    is the engine that stopped, not the sensor.
+    """
+    age = data_age(row, now)
+    if age is None or age > 30 or row.get("quality_flag") not in ("stale", "missing"):
+        return None
+    words = ["We cannot say that it is safe here now."]
+    if row["level"] != "SAFE":
+        words.append(f"The last score was high: {row['level']}. Take care.")
+    words.append("The live weather feed does not answer." if row.get("source") == "api"
+                 else "Please have the sensor checked.")
+    return f"No good reading from {node_name(row['node_id'])}", " ".join(words)
 
 
 def rotation_order(rows: list[dict], node: str | None = None) -> list[dict]:

@@ -58,6 +58,62 @@ def age_phrase(seconds: float) -> str:
     return f"{hours} h {minutes:02d} min ago"
 
 
+# Why the numbers of a place are not a good reading, by quality flag, and the words that
+# stand where "SAFE" would: a calm level that nobody measured is never shown as one.
+UNREAD = {"stale": "old data", "missing": "no good reading"}
+NO_READING = "NO READING"
+
+
+def shown_band(level: str, quality: str | None) -> str:
+    """The level as every table, marker, counter and sentence must show it.
+
+    'SAFE' -> 'NO READING' and 'WARNING' -> 'WARNING (old data)' when the data is
+    stale or missing; the level itself when the reading is good.
+    """
+    why = UNREAD.get(quality)
+    if not why:
+        return level
+    return NO_READING if level == "SAFE" else f"{level} ({why})"
+
+
+def shown_why(row) -> str:
+    """The engine's explanation; without a good reading, what it is worth."""
+    why = UNREAD.get(row.get("quality_flag"))
+    if not why:
+        return row["explanation"]
+    if row["level"] == "SAFE":
+        return ("There is no good reading from here now, so we cannot say that it is safe. "
+                "The score is worked out from old or estimated values. Check the sensor.")
+    return f"{row['explanation']} This is worked out with {why}: check the sensor too."
+
+
+def without_a_reading(rows: list[dict]) -> list[str]:
+    """Names of the places whose data is flagged "stale" or "missing"."""
+    return [node_name(r["node_id"]) for r in rows
+            if r.get("quality_flag") in ("stale", "missing")]
+
+
+def name_list(names: list[str], most: int = 3) -> str:
+    """'A', 'A and B', 'A, B, C and 4 more places'."""
+    extra = len(names) - most
+    parts = names[:most] + ([f"{extra} more place{'' if extra == 1 else 's'}"] if extra > 0 else [])
+    return " and ".join(filter(None, [", ".join(parts[:-1]), parts[-1]]))
+
+
+def no_reading_line(rows: list[dict]) -> str:
+    """Warn that a place has no good reading now; "" when every place has one.
+
+    Such a place still has a score and a colour on the map. A calm colour that
+    nobody measured is the most dangerous thing this dashboard could show.
+    """
+    names = without_a_reading(rows)
+    if not names:
+        return ""
+    return (f"**No good reading now from {name_list(names)}.** The score there is old or an "
+            "estimate, so SAFE does not mean that it is safe. Check the "
+            "sensor and its connection.")
+
+
 def _count(value) -> int:
     """A stored count as an int, treating NULL, NaN and junk as zero.
 

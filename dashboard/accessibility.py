@@ -13,7 +13,9 @@ import unicodedata
 
 from backend.playbooks import playbook_for
 from backend.risk_engine import alert_type_for
-from dashboard.formatting import node_name, score_text
+from dashboard.formatting import (
+    UNREAD, name_list, node_name, score_text, without_a_reading,
+)
 from dashboard.offline_map import BAND_COLOURS, BANDS
 
 PALETTES: dict[str, dict[str, str]] = {
@@ -93,13 +95,19 @@ def spoken_summary(rows: list[dict]) -> str:
     acting = sorted((r for r in rows if r.get("level") in ("WARNING", "CRITICAL")),
                     key=lambda r: (-float(r["score"]), str(r.get("node_id", ""))))
     watched = f"{len(rows)} {'place is' if len(rows) == 1 else 'places are'} being watched."
+    quiet = [_plain_text(name) for name in without_a_reading(rows)]
+    if quiet:
+        watched += f" There is no good reading now from {name_list(quiet)}. Check the sensor there."
     if not acting:
-        return f"Nothing needs action now. {watched}"
+        return (f"No place with a good reading needs action now. {watched}" if quiet
+                else f"Nothing needs action now. {watched}")
     sentences = [watched]
     for row in acting[:3]:
         name = _plain_text(node_name(row["node_id"]))
         score = score_text(row["score"]).replace("/", " out of ")
-        sentences.append(f"{name} has {row['level']} {_hazard_words(row)}. Score {score}.")
+        old = UNREAD.get(row.get("quality_flag"))
+        sentences.append(f"{name} has {row['level']} {_hazard_words(row)}. Score {score}."
+                         + (f" There is {old} there." if old else ""))
     if len(acting) > 3:
         sentences.append(f"These places and {len(acting) - 3} more need action.")
     # Every first step is already written in short sentences (see
@@ -113,9 +121,10 @@ def spoken_summary(rows: list[dict]) -> str:
 def sms_alert(row: dict) -> str:
     """Keep a receptionist's preview within one 160-septet GSM-7 message."""
     hazard = alert_type_for(row)
+    old = UNREAD.get(row.get("quality_flag"))
     message = _plain_text(
         f"Climate Mesh: {row['level']} {_hazard_words(row)} at {node_name(row['node_id'])} "
-        f"({score_text(row['score'])}). {playbook_for(hazard)[0]}")
+        f"({score_text(row['score'])}{', ' + old if old else ''}). {playbook_for(hazard)[0]}")
     if len(message) <= 160:
         return message
     return message[:157].rsplit(" ", 1)[0].rstrip(".,;:") + "..."

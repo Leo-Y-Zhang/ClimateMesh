@@ -25,8 +25,49 @@ Source honesty (the judged invariant):
   * when answers stop or fail the checks, the last good reading is re-used for
     up to ``stale_seconds`` and flagged "stale" (as run.py does after a failed
     live read), then the node falls back to its normal source flagged
-    "missing" (as the Vernier node does);
+    "missing" (as the Vernier node does), unless the table below keeps it;
   * a leaf that has never answered never produces ``source="hardware"``.
+
+Never calm without data. "No depth" is no answer at all, one of the statuses
+``too_close``, ``no_echo``, ``too_far`` and ``no_signal``, or a distance well
+beyond the dry ground (a knocked sensor). None of them means "dry":
+
+  =======================  ==============  ========================  =================
+  last depth and trend     now             what the node shows       "check the sensor"
+  =======================  ==============  ========================  =================
+  any                      a depth         that depth                no
+  dry                      no depth, up    the last depth, "stale"   no: a leaf or an
+                           to 60 s         after 15 s                insect in front
+  dry                      no depth, over  its normal source,        yes
+                           60 s            "missing"
+  wet and rising           ``too_close``   the highest level, until  yes, at once
+                                           the next depth
+  wet and rising           any other no    the last level, "stale"   yes, after 60 s
+                           depth           after 15 s, until the
+                                           next depth
+  wet, steady or falling   any no depth    the last level, as above  yes, after 60 s
+  none since the hub       any no depth    its normal source,        yes, after 60 s
+  started                                  "missing"
+  =======================  ==============  ========================  =================
+
+One reading alone decides nothing. A depth counts once a second one has come, and
+then the middle one of the last three is "the last depth", so a flood is seen one
+reading (2 s) later. With answers without a depth in between, the second one has to
+come within 15 s, or within 60 s if both agree to 3 cm and nothing sat on the sensor
+("too_close") in between; until a depth counts, the wait for "check the sensor" goes
+on. After an answer without a depth a level falls only on three depths in a row. Only
+the first depth after a start of the hub counts at once. What this cannot tell from
+water: something in the beam for two readings or more. What it misses: water that
+rises over the sensor in under about 5 s, seen once at most.
+
+"Wet" is deeper than ``dry_depth_cm``. "Rising" is ``RISE_CM`` or more above the
+lowest depth of the ten minutes up to the last one (after a longer silence: above
+the last one before it). How long ago that last depth
+was changes nothing: silence never lowers a level. Past 60 s a level is kept only
+if the engine scores it above 0 (``CALM_LEVEL_M``) and the node's normal source is
+not higher still. Rain follows the same rule: when the leaf restarts, or its count
+goes back, the rain already counted today stays counted. Whether a level is a
+flood or a sensor to check remains the engine's decision, from the neighbours.
 """
 
 from __future__ import annotations
@@ -59,6 +100,20 @@ MAX_BODY_BYTES = 4096
 # 4.5 m and 100 at 8 m. tests/test_leaf_adapter.py checks both stay true.
 FLOOD_LEVEL_M = 4.5
 MAX_LEVEL_M = 8.0
+CALM_LEVEL_M = 1.2           # the water sub-score is 0 up to here
+# Rising: this much above the lowest depth of the ten minutes up to the last one.
+RISE_CM = 1.0
+RISE_WINDOW_S = 600.0
+# One lone round of pings decides nothing: an insect crosses the beam, a stray echo under
+# water says "dry". The middle one of the last three depths counts, so a flood is seen one
+# reading (2 s) later. After a gap, a level falls only on this many depths in a row.
+IN_A_ROW = 3
+AGREE_S = 15.0               # with answers without a depth in between, how far apart two may be
+ALIKE_S, ALIKE_CM = 60.0, 3.0   # or this far, if they agree: a sensor that hears only now and then
+# No water level explains a surface further away than the dry ground by more than
+# both of these. Very cold air alone reads about 5% long; the pings are good to 0.3 cm.
+BEYOND_DRY_CM = 3.0
+BEYOND_DRY_SHARE = 0.10
 # Scenario labels of readings whose values no demo scenario has changed.
 _UNMODIFIED = ("observed", "none", "normal")
 
@@ -358,24 +413,50 @@ def depth_level(environment: str, depth_cm: float, config: LeafConfig) -> float:
     return min(MAX_LEVEL_M, dry + max(0.0, fraction) * (FLOOD_LEVEL_M - dry))
 
 
+def depth_problem(payload: dict) -> str | None:
+    """Why this answer gives no water depth, or None if it gives one.
+
+    One of the leaf's own statuses, or "moved": the surface is further away than
+    the dry ground, so the depth of 0 worked out from it means nothing.
+    """
+    if payload["depth_cm"] is None:
+        return payload["health"]["distance"]
+    dry = payload["dry_distance_cm"]
+    beyond = payload["distance_cm"] - dry
+    return "moved" if beyond > max(BEYOND_DRY_CM, BEYOND_DRY_SHARE * dry) else None
+
+
+def _right_day(payload: dict, today: str) -> bool:
+    return payload["rain_day"] == today or payload["rain_day"].startswith("boot+")
+
+
 def leaf_water_level(environment: str, payload: dict, config: LeafConfig,
                      today: str) -> tuple[float, str]:
-    """(water level in metres, "depth" or "rain"): the larger of the two.
+    """(water level in metres, "depth" or "rain") of one answer: the larger of the two.
 
     Today's rain counts only when the leaf's day is today in London. A leaf
     whose clock is not set yet ("boot+N") counts since it started, which is
     the best figure it has.
     """
-    day = payload["rain_day"]
-    rain_mm = payload["rain_today_mm"] if day == today or day.startswith("boot+") else 0.0
+    rain_mm = payload["rain_today_mm"] if _right_day(payload, today) else 0.0
     from_rain = _water_level_proxy(environment, rain_mm)
-    if payload["depth_cm"] is None:
+    if depth_problem(payload):
         return from_rain, "rain"
     from_depth = depth_level(environment, payload["depth_cm"], config)
     return (from_depth, "depth") if from_depth >= from_rain else (from_rain, "rain")
 
 
 # --- The adapter ---------------------------------------------------------------
+
+# Why there is no depth, in the words of the "check the sensor" alert.
+_NO_DEPTH = {
+    "too_close": "something is right in front of it",
+    "no_echo": "it hears no echo",
+    "too_far": "it sees nothing in range",
+    "no_signal": "its distance sensor does not answer",
+    "moved": "it sees further than the dry ground, so it may have been knocked",
+}
+
 
 class LeafNodeAdapter(SensorAdapter):
     """The leaf's node from the leaf; every other node from ``base``.
@@ -404,14 +485,26 @@ class LeafNodeAdapter(SensorAdapter):
         self.status_path = Path(status_path) if status_path else STATUS_PATH
         self._last: dict | None = None   # last accepted reading and when it was measured
         self._old_boots: list[str] = []
+        # What the leaf last knew about the water (the table at the top of this file).
+        self._depths: list[tuple[float, float]] = []   # (when, cm): ten minutes up to the last
+        self._heard: list[tuple[float, float]] = []    # the last three as they came in
+        self._in_a_row = 0                             # answers with a depth since one without
+        self._why = "no_signal"                         # the last reason for no depth
+        self._covered = -math.inf                      # when it last answered "too_close"
+        self._reached = False                          # rising water came too close to measure
+        self._rain = {"day": None, "before": 0.0, "last": 0.0}   # mm counted today
+        self._rain_level = 0.0
+        self._water = (0.0, "rain")                    # (level, where from) as of the last poll
+        self._since: dict[str, float] = {}             # when each problem in the answers began
+        self._started = clock()
         self._api_cache: list[dict] | None = None
         self._api_due = float("-inf")
         self.last_error: str | None = None
-        self.state = "waiting"           # waiting, live, stale or fallback
+        self.state = "waiting"           # waiting, live, stale, held or fallback
         self.source = getattr(base, "source", "simulation")
 
     def probe(self) -> bool:
-        """Poll once now. True, and source "hardware", if the leaf gave a fresh reading."""
+        """Poll once now. True, and source "hardware", if the leaf has just measured the water."""
         self.state = self._poll()
         if self.state == "live":
             self.source = "hardware"
@@ -421,7 +514,9 @@ class LeafNodeAdapter(SensorAdapter):
         readings = self._mesh(scenario, tick)
         index = next(i for i, r in enumerate(readings) if r["node_id"] == self.node_id)
         self.state = self._poll()
-        if self.state in ("live", "stale"):
+        if self.state == "held" and self._water[0] <= readings[index]["water_level"]:
+            self.state = "fallback"      # the normal source is at least as high
+        if self.state in ("live", "stale", "held"):
             quality = "estimated" if self.state == "live" else "stale"
             readings[index] = self._leaf_reading(readings[index], tick, quality)
         else:
@@ -447,10 +542,20 @@ class LeafNodeAdapter(SensorAdapter):
         self.last_error = error
         if self._last is None:
             return "waiting"
-        age = now - self._last["measured_at"]
+        level, measured_at = 0.0, float("-inf")        # no depth since the hub started
+        if self._reached:
+            level, measured_at = MAX_LEVEL_M, self._last["measured_at"]
+        elif self._depths:
+            measured_at, depth_cm = self._depths[-1]
+            level = depth_level(self._environment, depth_cm, self.config)
+        self._water = ((level, "depth") if level >= self._rain_level
+                       else (self._rain_level, "rain"))
+        age = now - measured_at
         if age <= self.config.fresh_s:
             return "live"
-        return "stale" if age <= self.config.stale_s else "fallback"
+        if age <= self.config.stale_s:
+            return "stale"
+        return "held" if self._water[0] > CALM_LEVEL_M else "fallback"
 
     def _accept(self, payload: dict, now: float) -> None:
         """Keep a reading if it is new; refuse one that goes backwards."""
@@ -469,6 +574,93 @@ class LeafNodeAdapter(SensorAdapter):
         measured_utc = datetime.now(timezone.utc) - timedelta(seconds=payload["age_s"])
         self._last = {"payload": payload, "measured_at": now - payload["age_s"],
                       "measured_utc": measured_utc.isoformat()}
+        no_depth, today = depth_problem(payload), self._today()
+        counted = self._remember_depth(payload, no_depth)
+        for name, wrong in (("depth", no_depth is not None or (not counted and "depth" in self._since)),
+                            ("rain", payload["health"]["rain_switch"] != "ok"),
+                            ("clock", not _right_day(payload, today))):
+            if wrong:
+                self._since.setdefault(name, now)
+            else:
+                self._since.pop(name, None)
+        self._rain_level = _water_level_proxy(self._environment,
+                                              self._rain_so_far(payload, today, now))
+
+    def _lasting(self, problem: str, now: float) -> bool:
+        """True once a problem has been in every answer for more than ``stale_s``."""
+        return now - self._since.get(problem, now) > self.config.stale_s
+
+    def _remember_depth(self, payload: dict, no_depth: str | None) -> bool:
+        """Take in a depth; False when there is none, or a lone one that does not count yet."""
+        if no_depth is None:
+            when, cm = self._last["measured_at"], payload["depth_cm"]
+            self._in_a_row += 1
+            others = [d for d in self._heard
+                      if self._in_a_row > 1 or when - d[0] <= AGREE_S
+                      or (when - d[0] <= ALIKE_S and abs(cm - d[1]) <= ALIKE_CM
+                          and d[0] > self._covered)][-2:]
+            self._heard = others + [(when, cm)]
+            if self._depths:
+                if not others:
+                    return False                 # a lone one: wait for the next, 2 s later
+                before = self._depths[-1][1]
+                cm = sorted([before, *(d for _, d in self._heard)][-3:])[1]
+                if self._in_a_row < IN_A_ROW:
+                    cm = max(cm, before)
+            self._depths = [d for d in self._depths if when - d[0] <= RISE_WINDOW_S]
+            self._depths.append((when, cm))
+            if self._in_a_row >= IN_A_ROW:
+                self._reached = False
+            return True
+        self._in_a_row, self._why = 0, no_depth
+        if no_depth == "too_close":
+            self._covered = self._last["measured_at"]
+        if no_depth == "too_close" and self._depths:
+            last = self._depths[-1][1]
+            rise = last - min(cm for _, cm in self._depths)
+            if last > self.config.dry_depth_cm and rise >= RISE_CM:
+                self._reached = True
+        return False
+
+    def _rain_so_far(self, payload: dict, today: str, now: float) -> float:
+        """Rain today in mm. A count that goes back never takes away rain already counted.
+
+        Around midnight the leaf's day and the hub's differ for a moment, and the
+        count waits. If they still differ after ``stale_s``, the leaf's day is used.
+        """
+        rain = self._rain
+        if rain["day"] != today:
+            rain.update(day=today, before=0.0, last=0.0)
+        if _right_day(payload, today) or self._lasting("clock", now):
+            if payload["rain_today_mm"] < rain["last"]:
+                rain["before"] += rain["last"]
+            rain["last"] = payload["rain_today_mm"]
+        return rain["before"] + rain["last"]
+
+    # -- what needs a person --
+
+    def sensor_problems(self) -> list[tuple[str, str]]:
+        """(node id, message) for every sensor somebody has to look at, in plain words."""
+        now, found = self._clock(), []
+        heard = self._last["measured_at"] if self._last else self._started
+        silent = now - heard > self.config.stale_s
+        if silent or self._reached or self._lasting("depth", now):
+            what = ("it has stopped answering" if silent and self._last else
+                    "it has not answered yet" if silent else
+                    "the water was rising, and now something is right in front of it. "
+                    "It may be the water" if self._reached else
+                    _NO_DEPTH[self._why])
+            found.append(what + (
+                ". We do not know if there is water there now"
+                if self.state in ("waiting", "fallback") else
+                ". This place stays at a high level until the sensor can measure again"))
+        if not silent and self._lasting("rain", now):
+            found.append("its rain gauge is stuck, so it cannot count the rain")
+        if not silent and self._lasting("clock", now):
+            found.append("its clock shows another day, so its rain count may be wrong")
+        name = NODES_BY_ID[self.node_id]["node_name"]
+        return ([(self.node_id, f"Check the sensor at {name}: {what}.") for what in found]
+                + getattr(self._base, "sensor_problems", list)())
 
     # -- building readings --
 
@@ -497,19 +689,18 @@ class LeafNodeAdapter(SensorAdapter):
             # is real, so its unmeasured channels take the calm baseline.
             estimates = next(r for r in self._calm.read_all("normal", tick)
                              if r["node_id"] == self.node_id)
-        level, _ = leaf_water_level(self._environment, self._last["payload"], self.config,
-                                    self._today())
         channels = {k: estimates[k] for k in MEASUREMENT_FIELDS if k != "water_level"}
-        return make_reading(NODES_BY_ID[self.node_id], water_level=level, source="hardware",
-                            quality_flag=quality, scenario="observed", **channels)
+        return make_reading(NODES_BY_ID[self.node_id], water_level=self._water[0],
+                            source="hardware", quality_flag=quality, scenario="observed",
+                            **channels)
 
     # -- status for the dashboard --
 
     def status(self) -> dict:
         payload = self._last["payload"] if self._last else None
         level = used = None
-        if payload is not None and self.state in ("live", "stale"):
-            level, used = leaf_water_level(self._environment, payload, self.config, self._today())
+        if self.state in ("live", "stale", "held"):
+            level, used = self._water
         return {
             "written_utc": utc_now_iso(),
             "address": self.config.address,
@@ -523,6 +714,7 @@ class LeafNodeAdapter(SensorAdapter):
             "flood_depth_cm": self.config.flood_depth_cm,
             "water_level_m": None if level is None else round(level, 3),
             "water_from": used,
+            "no_depth": depth_problem(payload) if payload else None,
             "reading": payload,
         }
 

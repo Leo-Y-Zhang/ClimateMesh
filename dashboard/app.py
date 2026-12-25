@@ -28,7 +28,9 @@ from dashboard.accessibility import (
     PALETTES, band_scale, read_aloud_html, sms_alert, spoken_summary,
 )
 from dashboard.formatting import (
-    age_phrase, age_seconds, corroboration_line, node_name as _node_name, score_text,
+    age_phrase, age_seconds, corroboration_line, name_list, no_reading_line,
+    node_name as _node_name,
+    NO_READING, UNREAD, score_text, shown_band, shown_why, without_a_reading,
 )
 from dashboard.leaf_panel import leaf_panel, read_status as read_leaf_status
 from dashboard.offline_map import BAND_COLOURS, offline_map as _offline_map
@@ -41,6 +43,7 @@ from data.database import (
     get_alerts, get_latest_readings_per_node, get_latest_run_meta,
     get_node_history, get_risk_scores, init_db,
 )
+from data.quality import origin_at
 from sensors import daqi
 from sensors.hardware_status import detect
 from simulation.scenarios import SCENARIO_INFO, SCENARIOS
@@ -125,6 +128,9 @@ def _act_now(merged: pd.DataFrame, alerts: list[dict]) -> None:
     who found the red node still had nowhere to go.
     """
     acting = _by_risk(merged[merged["level"].isin(ACTING_LEVELS)])
+    if acting.empty and without_a_reading(merged.to_dict("records")):
+        st.info("No node with a good reading is at WARNING or CRITICAL.")
+        return
     if acting.empty:
         st.success("**Nothing to act on.** No node is at WARNING or CRITICAL. "
                    "The map below shows the current score at every node.")
@@ -138,9 +144,9 @@ def _act_now(merged: pd.DataFrame, alerts: list[dict]) -> None:
     hazard = alert_type_for(top)
     panel.markdown(
         f"**Act now — {_node_name(node_id)} · {score_text(top['score'])}** "
-        f"{band_html(top['level'], colours)} · {hazard}", unsafe_allow_html=True)
+        f"{band_html(top['shown'], colours)} · {hazard}", unsafe_allow_html=True)
     if top.get("explanation"):
-        panel.markdown(f"**Why:** {top['explanation']}")
+        panel.markdown(f"**Why:** {shown_why(top)}")
     note = _corroboration_line(top)
     if note:
         panel.markdown(note)
@@ -152,7 +158,7 @@ def _act_now(merged: pd.DataFrame, alerts: list[dict]) -> None:
     if not others.empty:
         names = ", ".join(
             f"{_node_name(r['node_id'])} ({score_text(r['score']).split('/')[0]} "
-            f"{r['level']})" for _, r in others.head(5).iterrows())
+            f"{r['shown']})" for _, r in others.head(5).iterrows())
         more = "" if len(others) <= 5 else f", and {len(others) - 5} more"
         panel.caption(f"Also above the action threshold: {names}{more}. "
                       "Open **Node Detail** for any node's full breakdown.")
@@ -170,21 +176,28 @@ def _scatter_map(df: pd.DataFrame, offline: bool = False,
     colours = BAND_COLOURS if colours is None else colours
     if offline:
         return _offline_map(df, colours=colours)
+    df = df.assign(shown=list(map(shown_band, df["level"], df["quality_flag"])))
     style = "carto-positron-nolabels"
     common = dict(
         lat="latitude", lon="longitude", color="score", size="size",
         color_continuous_scale=band_scale(colours),
         range_color=[0, 100], size_max=22, zoom=9,
         center={"lat": 51.50, "lon": -0.11}, hover_name="node_name",
-        hover_data={"node_id": True, "level": True, "score": ":.0f",
+        hover_data={"node_id": True, "shown": True, "quality_flag": True, "score": ":.0f",
                     "dominant_hazard": True,
                     "source": True, "latitude": False, "longitude": False, "size": False},
-        labels={"dominant_hazard": "main hazard", "level": "band"},
+        labels={"dominant_hazard": "main hazard", "shown": "band", "quality_flag": "data"},
     )
     try:  # plotly >= 5.24 (maplibre)
         fig = px.scatter_map(df, map_style=style, **common)
     except AttributeError:  # older plotly (mapbox)
         fig = px.scatter_mapbox(df, mapbox_style=style, **common)
+    grey = df[df["shown"] == NO_READING]
+    if not grey.empty:                # grey on top of the calm colour nobody measured
+        fig.add_trace(type(fig.data[0])(
+            lat=grey["latitude"], lon=grey["longitude"], mode="markers",
+            marker=dict(size=16, color="#697580"), hoverinfo="text", showlegend=False,
+            hovertext=[f"{n}: {NO_READING}" for n in grey["node_name"]]))
     fig.update_layout(height=560, margin=dict(l=0, r=0, t=0, b=0))
     return fig
 
@@ -200,12 +213,17 @@ leaf_node_id = (leaf_status or {}).get("node_id")
 
 readings_df = pd.DataFrame(readings) if readings else pd.DataFrame()
 risks_df = pd.DataFrame(risks) if risks else pd.DataFrame()
+if not risks_df.empty:
+    # The level as the screen must say it: never SAFE where nobody measured.
+    _quality = {r["node_id"]: r["quality_flag"] for r in readings}
+    risks_df["shown"] = [shown_band(level, _quality.get(node, "missing"))
+                         for node, level in zip(risks_df["node_id"], risks_df["level"])]
 
 merged = pd.DataFrame()
 if not readings_df.empty and not risks_df.empty:
     merged = readings_df.merge(
         risks_df[[c for c in
-                  ["node_id", "score", "level", "anomaly_score", "ai_multiplier",
+                  ["node_id", "score", "level", "shown", "anomaly_score", "ai_multiplier",
                    "mesh_multiplier", "correlated", "corroboration", "dominant_hazard",
                    "mesh_degree", "correlated_count",
                    "temp_sub", "humidity_sub", "aqi_sub", "water_sub", "wind_sub",
@@ -219,6 +237,7 @@ if not readings_df.empty and not risks_df.empty:
     # the whole page down with it, so unscored nodes are shown as zero.
     merged["score"] = merged["score"].fillna(0.0)
     merged["level"] = merged["level"].fillna(SAFE_UNSCORED)
+    merged["shown"] = merged["shown"].fillna(SAFE_UNSCORED)
     merged["size"] = merged["score"].clip(lower=8)
 
 sources_present = sorted(readings_df["source"].unique()) if not readings_df.empty else []
@@ -241,7 +260,7 @@ with banner:
     # header can never name a node the panel below it does not.
     if not merged.empty:
         _worst = _by_risk(merged).iloc[0]
-        c2.metric(f"Highest risk · {score_text(_worst['score'])} {_worst['level']}",
+        c2.metric(f"Highest risk · {score_text(_worst['score'])} {_worst['shown']}",
                   _node_name(_worst["node_id"]))
     else:
         c2.metric("Highest risk", "—")
@@ -258,6 +277,9 @@ with banner:
                            "engine (`run.py`) is still running before acting on it.")
             else:
                 st.caption(_line)
+    _quiet = no_reading_line(readings)
+    if _quiet:
+        st.warning(_quiet)
     if sources_present:
         quality_present = (sorted(readings_df["quality_flag"].unique())
                            if not readings_df.empty else [])
@@ -305,7 +327,7 @@ with st.sidebar:
                         if not readings_df.empty else {})
         node_table = pd.DataFrame([
             {"Node": _node_name(row["node_id"]),
-             "Score": int(float(row["score"])), "Band": row["level"],
+             "Score": int(float(row["score"])), "Band": row["shown"],
              "Source": SHORT_SOURCE.get(_src_by_node.get(row["node_id"], "simulation"),
                                         "Unknown")}
             for _, row in _by_risk(risks_df).iterrows()
@@ -361,7 +383,8 @@ with tabs[0]:
                         key=f"live-map-{active_scenario}-{'offline' if offline_map else 'tiles'}")
         palette_key = ("blue SAFE, yellow MODERATE, vermilion WARNING, black CRITICAL"
                        if cb_safe else "green safe → red critical")
-        st.caption(f"Marker colour = risk band, size = risk score ({palette_key}). "
+        st.caption(f"Marker colour = risk band, size = risk score ({palette_key}); "
+                   "grey or a question mark = no good reading now. "
                    "Hover a node to see its name and data source. Street tiles need "
                    "internet; the **Offline basemap** in the sidebar (on by default) needs "
                    "no connection and also draws the mesh links between neighbours.")
@@ -392,11 +415,18 @@ with tabs[1]:
                               for q in sorted(readings_df["quality_flag"].unique())),
                     unsafe_allow_html=True)
 
-        counts = risks_df["level"].value_counts().reindex(list(colours), fill_value=0)
-        for column, band in zip(st.columns(4), colours):
+        # A place counts as SAFE only with a good reading; the five numbers add up to all.
+        _counted = risks_df["level"].where(risks_df["shown"] != NO_READING, NO_READING)
+        counts = _counted.value_counts().reindex([*colours, NO_READING], fill_value=0)
+        for column, band in zip(st.columns(5), counts.index):
             with column:
                 st.markdown(band_html(band, colours), unsafe_allow_html=True)
                 st.metric(f"{band} nodes", int(counts[band]), label_visibility="collapsed")
+
+        _unread = without_a_reading(readings)
+        if _unread:
+            st.caption(f"No good reading now: {name_list(_unread)}. The averages, scores and "
+                       "bars on this page use old or estimated values there.")
 
         cc1, cc2 = st.columns([2, 1])
         with cc1:
@@ -404,10 +434,13 @@ with tabs[1]:
             # Place names, as on the map and in the sidebar, and one colour per
             # band, so a bar's colour and the dashed thresholds always agree.
             by_node = risks_df.sort_values("score").assign(
-                node=lambda d: d["node_id"].map(_node_name))
+                node=lambda d: d["node_id"].map(_node_name) + [
+                    " (no reading)" if s == NO_READING else s.removeprefix(lv)
+                    for s, lv in zip(d["shown"], d["level"])],
+                level=lambda d: d["level"].where(d["shown"] != NO_READING, NO_READING))
             bar = px.bar(by_node, x="score", y="node", orientation="h", color="level",
-                         color_discrete_map=colours,
-                         category_orders={"level": list(colours)[::-1]},
+                         color_discrete_map={**colours, NO_READING: "#697580"},
+                         category_orders={"level": [*list(colours)[::-1], NO_READING]},
                          labels={"node": "", "score": "Risk score (0–100)", "level": "Band"})
             bar.update_yaxes(categoryorder="array", categoryarray=list(by_node["node"]))
             bar.update_xaxes(range=[0, 100])
@@ -432,6 +465,8 @@ with tabs[1]:
             st.dataframe(pd.DataFrame([
                 {"Time": _local_hms(a["timestamp"]), "Node": _node_name(a["node_id"]),
                  "Severity": a["severity"].upper(), "Type": a["alert_type"],
+                 "Source": SHORT_SOURCE.get(a["source"], "Unknown"),
+                 "Data": origin_at(a["node_id"], a["timestamp"])["quality_flag"],
                  "Message": a["message"]} for a in recent
             ]), hide_index=True, use_container_width=True,
                 column_config={"Message": st.column_config.TextColumn(width="large")})
@@ -445,7 +480,10 @@ with tabs[1]:
                     else:
                         st.write("No playbook is available for this alert type.")
         else:
-            st.success("No active alerts — all nodes within safe parameters.")
+            if _unread:
+                st.info("No active alerts from the nodes with a good reading.")
+            else:
+                st.success("No active alerts — all nodes within safe parameters.")
     else:
         st.info("Waiting for readings…")
 
@@ -474,17 +512,22 @@ with tabs[2]:
                        "non-measured placeholders on this device, so the row is flagged "
                        "`estimated` rather than `ok`.")
 
+        _old = {"stale": " (old)", "missing": " (estimate)"}.get(row["quality_flag"], "")
+        if _old:
+            st.warning("**No good reading from here now.** The numbers below are "
+                       + ("the last ones that came in." if _old == " (old)"
+                          else "estimates, not measurements."))
         c = st.columns(4)
-        c[0].metric("Temperature", f"{row['temperature']:.1f}°C")
-        c[1].metric("Humidity", f"{row['humidity']:.0f}%")
+        c[0].metric("Temperature" + _old, f"{row['temperature']:.1f}°C")
+        c[1].metric("Humidity" + _old, f"{row['humidity']:.0f}%")
         _air = daqi.clamp_index(row["air_quality"])
-        c[2].metric("Air quality (UK index)", f"{_air} of 10 ({daqi.band(_air)})")
-        c[3].metric("Water level", f"{row['water_level']:.2f} m")
+        c[2].metric("Air quality (UK index)" + _old, f"{_air} of 10 ({daqi.band(_air)})")
+        c[3].metric("Water level" + _old, f"{row['water_level']:.2f} m")
         c = st.columns(4)
-        c[0].metric("Wind speed", f"{row['wind_speed']:.1f} m/s")
-        c[1].metric("Wind chill", f"{row['wind_chill']:.1f}°C")
-        c[2].metric("Heat index", f"{row['heat_index']:.1f}°C")
-        c[3].metric("Pressure", f"{row['barometric_pressure']:.0f} hPa")
+        c[0].metric("Wind speed" + _old, f"{row['wind_speed']:.1f} m/s")
+        c[1].metric("Wind chill" + _old, f"{row['wind_chill']:.1f}°C")
+        c[2].metric("Heat index" + _old, f"{row['heat_index']:.1f}°C")
+        c[3].metric("Pressure" + _old, f"{row['barometric_pressure']:.0f} hPa")
         _advice = daqi.HEALTH_ADVICE[daqi.band(_air)]
         st.caption(f"UK Daily Air Quality Index {_air} of 10: {daqi.band(_air)}. "
                    f"Health advice: {_advice['general']} {_advice['at_risk']} "
@@ -494,9 +537,9 @@ with tabs[2]:
 
         if not rrow.empty:
             r = rrow.iloc[0]
-            st.metric("Risk score", score_text(r["score"]))
-            st.markdown(band_html(r["level"], colours), unsafe_allow_html=True)
-            st.markdown(f"**Why:** {r['explanation']}")
+            st.metric("Risk score" + _old, score_text(r["score"]))
+            st.markdown(band_html(r["shown"], colours), unsafe_allow_html=True)
+            st.markdown(f"**Why:** {shown_why({**r, 'quality_flag': row['quality_flag']})}")
             _note = _corroboration_line(r)
             if _note:
                 st.markdown(_note)
@@ -511,7 +554,7 @@ with tabs[2]:
                     "Air quality": r["aqi_sub"], "Water level": r["water_sub"],
                     "Wind": r["wind_sub"], "Pressure": r["pressure_sub"]}
             sub_fig = px.bar(x=list(subs.keys()), y=list(subs.values()),
-                             range_y=[0, 100], title="Risk breakdown by factor (0–100)",
+                             range_y=[0, 100], title=f"Risk breakdown by factor (0–100){_old}",
                              labels={"x": "Factor", "y": "Sub-score (0–100)"})
             sub_fig.update_layout(height=280, margin=dict(t=40, b=10))
             st.plotly_chart(sub_fig, use_container_width=True, theme=None)
@@ -522,6 +565,8 @@ with tabs[2]:
             hist["timestamp"] = (pd.to_datetime(hist["timestamp"], utc=True)
                                  .dt.tz_convert(datetime.now().astimezone().tzinfo))
             st.subheader("Recent history (last 10 min, local time)")
+            if hist["quality_flag"].isin(list(UNREAD)).any():
+                st.caption("Part of these lines is old or estimated data, not measured then.")
             channels = [("temperature", "°C"), ("water_level", "m"),
                         ("air_quality", "UK DAQI 1-10"), ("barometric_pressure", "hPa")]
             for i, (ch, unit) in enumerate(channels):
@@ -572,12 +617,16 @@ with tabs[3]:
                     "unavailable": " · cannot be corroborated (fewer than two neighbours in range)",
                 }.get(row.get("corroboration"), " · isolated")
                 st.markdown(
-                    f"**{row['node_id']}** — anomaly {row['anomaly_score']:.2f} · "
+                    f"**{row['node_id']}** ({row['shown']}) — anomaly {row['anomaly_score']:.2f} · "
                     f"AI ×{row['ai_multiplier']:.2f}{mesh}  \n"
                     f"<span style='color:gray'>Contributors: {tags or 'n/a'}</span>",
                     unsafe_allow_html=True)
         else:
-            st.success("No anomalies detected — all readings within learned baseline.")
+            if without_a_reading(readings):
+                st.info("No anomalies in the readings we have. "
+                        f"No good reading now: {name_list(without_a_reading(readings))}.")
+            else:
+                st.success("No anomalies detected — all readings within learned baseline.")
 
         st.subheader("Anomaly score distribution")
         hist = px.histogram(merged, x="anomaly_score", nbins=20,

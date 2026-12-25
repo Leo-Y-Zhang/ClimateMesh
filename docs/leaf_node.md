@@ -49,6 +49,19 @@ yet run on the real parts. Step 5 below is the first real power-on.
    kept for up to 60 seconds flagged `stale`, then the node goes back to its
    normal source flagged `missing`. A leaf that has never answered is never
    called Physical Sensor.
+9. **Never calm without data.** "No depth" is never read as "dry". If water was
+   up when the leaf stopped answering or its sensor stopped seeing, the last
+   level is kept, flagged `stale`, until there is a depth again. If the water was
+   rising and is now too close to measure, the node shows the highest level. One
+   reading alone changes nothing: the middle one of the last three depths counts,
+   so an insect that crosses the beam and then sits on the sensor raises no level,
+   and a stray "dry" echo under water ends none. A flood is seen one reading
+   (2 seconds) later for it. A sensor that hears the water only now and then is
+   believed when two depths within a minute agree to 3 cm and nothing sat on the
+   sensor in between. Something in the beam
+   for two readings or more still counts as water.
+   After 60 seconds without a depth an alert says "Check the sensor". The full
+   table is at the top of `sensors/leaf_adapter.py`.
 
 ## 1. Parts, and what to check
 
@@ -300,7 +313,8 @@ calibration.
 | `leaf_check.py` says `could not reach the leaf` | Are the leaf and the Pi on the same Wi-Fi? Guest and school networks often stop devices talking to each other; a phone hotspot or home router is fine. Has the address changed? Does `http://<address>/reading` open in a browser? |
 | `health.distance` is `no_signal` | The sensor is not answering: check all four wires, and that VCC is on pin 36 and GND on pin 28. Trig and Echo may be swapped. |
 | `no_echo` or `too_far` | Nothing within range, or a soft (cloth, foam, snow) or tilted surface that sends the sound away. |
-| `too_close` | Something is within 3 cm of the sensor, or there is water or condensation on its face. |
+| `too_close` | Something is within 3 cm of the sensor, or there is water or condensation on its face. After rising water it is read as the water itself. |
+| `leaf_check.py` or the dashboard says `moved` or "knocked" | The surface is further away than the dry ground (by over a tenth, and over 3 cm). Straighten the sensor, then redo the dry baseline. |
 | Depth is not 0 when dry | Redo the dry baseline. Check nothing else is in the beam and `AIR_TEMP_C` is about right. |
 | Tips do not count | Use the two middle wires of the cable, and check the twists are tight. |
 | `rain_switch` is `stuck_closed` | The two rain-gauge wires are touching each other. |

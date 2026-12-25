@@ -43,6 +43,8 @@ def demo(tmp_path, detector):
                               today=lambda: "2026-12-15")
 
     def cycle(scenario):
+        for _ in range(2):                    # a change counts from the second reading on,
+            adapter.read_all(scenario, 0.0)   # and a level falls on the third in a row
         insert_readings(adapter.read_all(scenario, 0.0))
         latest = get_latest_readings_per_node()
         risk = {r["node_id"]: r for r in compute_all(latest, detector)}[NODE]

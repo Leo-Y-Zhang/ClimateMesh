@@ -22,12 +22,20 @@ Source honesty (the judged invariant):
     covers a fabricated channel.
   * A failed/absent read keeps the simulated values, stays ``source="simulation"``
     and is flagged ``quality_flag="missing"``.
+  * A channel whose number is missing or impossible (None, NaN, 900 degrees) makes
+    the read a failed one. It is never scored, because the engine reads "no
+    number" as 0, which looks calm.
+  * One exception to both: if what the sensor last measured puts its place above
+    SAFE, and higher than the simulation does, those values are kept, still
+    ``"hardware"`` but flagged ``"stale"``, until it measures again. A place never
+    steps down because its sensor died in the heatwave or the gale.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import threading
 import time
 from pathlib import Path
@@ -37,12 +45,41 @@ from sensors import daqi
 from sensors.base import SensorAdapter, make_reading
 from sensors.hardware_status import detect
 from sensors.simulated_adapter import SimulatedAdapter
+from simulation.engine import _heat_index, _wind_chill
 
 logger = logging.getLogger("climate_mesh.sensors.vernier")
 
 # Which node the single physical sensor represents while the rest stay simulated.
 DEFAULT_HARDWARE_NODE = "CENTRAL-LDN"
 CONFIG_PATH = Path(__file__).parent.parent / "data" / "sensor_config.json"
+
+# The measured channels: place in the device's answer, and the lowest and highest
+# value London weather can give, with room for the sensor's own error.
+_MEASURED = {
+    "wind_speed": (0, -1.0, 90.0),
+    "temperature": (2, -40.0, 60.0),
+    "humidity": (4, 1.0, 105.0),
+    "barometric_pressure": (5, 870.0, 1090.0),
+}
+# air_quality and water_level are NOT sensed by the GDX-WTHR. They are conservative
+# placeholders (a typical Low index, a normal level), so a reading that holds them is
+# flagged "estimated", never "ok", to keep "hardware" honest.
+_PLACEHOLDERS = {"air_quality": float(daqi.PLACEHOLDER_INDEX), "water_level": 0.3}
+
+
+def _number(value) -> float | None:
+    """The value as a number, or None if there is none (None, NaN, infinity, text)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _severity(reading: dict) -> float:
+    """The engine's own score for a reading, before the AI and the mesh."""
+    from backend.risk_engine import calculate_base     # here, so a sensor check loads no model
+    return calculate_base(reading, None, {"score": 0.0, "is_anomaly": False})["base_score"]
 
 
 def _configured_node(default: str) -> str:
@@ -86,12 +123,21 @@ class VernierAdapter(SensorAdapter):
     #: after this many failed reads in a row, at most once per interval.
     REOPEN_AFTER_FAILED_READS = 3
     REOPEN_MIN_INTERVAL = 30.0
+    #: Somebody is asked to check a sensor that has not measured for this long.
+    REPORT_AFTER_S = 60.0
+    #: Up to this score a place is SAFE (backend/risk_engine.py).
+    SAFE_BELOW = 30.0
 
     def __init__(self, hardware_node_id: str | None = None, *, seed: int = 1234):
         # The engine reads in a worker thread and cleans up on the main one.
         self._lock = threading.Lock()
         self._failed_reads = 0
         self._last_reopen = 0.0
+        self._clock = time.monotonic
+        self._known: dict[str, float] = {}      # the last good number of each measured channel
+        self._bad_since: float | None = None    # when the reads stopped being complete
+        self._problem = ""
+        self._kept = False                      # the last values are standing in
         self.hardware_node_id = hardware_node_id or _configured_node(DEFAULT_HARDWARE_NODE)
         self.status = detect()
         # ``any_physical_sensor_detected`` only means the driver *library* is
@@ -163,31 +209,60 @@ class VernierAdapter(SensorAdapter):
                 except Exception as e:  # noqa: BLE001
                     logger.warning("Hardware read failed, using fallback: %s", e)
             if m is None or len(m) < 6:
+                self._problem = "it has stopped answering"
                 self._note_failed_read()
                 return None
             self._failed_reads = 0
-        try:
-            temp, humidity = m[2], m[4]
-            wind, pressure = m[0], m[5]
-            # air_quality and water_level are NOT sensed by the GDX-WTHR. They are
-            # conservative placeholders, so the resulting reading is flagged
-            # quality_flag="estimated" (never "ok") to keep "hardware" honest.
-            return {
-                "temperature": temp, "humidity": humidity,
-                # placeholder: no air sensor wired (estimated); a typical Low index
-                "air_quality": float(daqi.PLACEHOLDER_INDEX),
-                "water_level": 0.3,   # placeholder: no water sensor wired (estimated)
-                "wind_speed": wind, "wind_chill": m[1],
-                "heat_index": m[3], "barometric_pressure": pressure,
-            }
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Hardware read failed, using fallback: %s", e)
+            now = {}
+            for channel, (index, low, high) in _MEASURED.items():
+                value = _number(m[index])
+                if value is not None and low <= value <= high:
+                    now[channel] = value
+            self._known.update(now)
+            absent = [c.replace("_", " ") for c in _MEASURED if c not in now]
+            if absent:
+                self._problem = f"it gives no usable number for {' and '.join(absent)}"
+                return None
+            return {**now, **_PLACEHOLDERS, **self._felt(now, _number(m[1]), _number(m[3]))}
+
+    @staticmethod
+    def _felt(now: dict, chill: float | None = None, heat: float | None = None) -> dict:
+        """The two worked-out channels, worked out here if the device gives no number."""
+        return {
+            "wind_chill": (_wind_chill(now["temperature"], now["wind_speed"])
+                           if chill is None else chill),
+            "heat_index": (_heat_index(now["temperature"], now["humidity"])
+                           if heat is None else heat),
+        }
+
+    def _last_known(self, simulated: dict) -> dict | None:
+        """What the sensor last said, if that is above SAFE and above the simulation."""
+        if not self._known:
             return None
+        values = {c: simulated[c] for c in _MEASURED} | self._known | _PLACEHOLDERS
+        kept = make_reading(NODES_BY_ID[self.hardware_node_id], source="hardware",
+                            quality_flag="stale", scenario="observed",
+                            **(values | self._felt(values)))
+        return kept if _severity(kept) >= max(self.SAFE_BELOW, _severity(simulated)) else None
+
+    def sensor_problems(self) -> list[tuple[str, str]]:
+        """(node id, message) if somebody has to look at the sensor, in plain words."""
+        if self._bad_since is None or self._clock() - self._bad_since <= self.REPORT_AFTER_S:
+            return []
+        name = NODES_BY_ID[self.hardware_node_id]["node_name"]
+        now = ("This place stays at a high level until the sensor can measure again"
+               if self._kept else "We do not know what the weather is there now")
+        return [(self.hardware_node_id, f"Check the sensor at {name}: {self._problem}. {now}.")]
 
     def read_all(self, scenario: str = "none", tick: float = 0.0) -> list[dict]:
         # Start from a fully simulated mesh so the dashboard is always complete.
         readings = self._sim.read_all(scenario, tick)
         physical = self._read_physical_channels() if self.hardware_ready else None
+        self._kept = False
+        if physical is not None:
+            self._bad_since = None
+        elif self.hardware_ready and self._bad_since is None:
+            self._bad_since = self._clock()
 
         for r in readings:
             if r["node_id"] != self.hardware_node_id:
@@ -206,6 +281,9 @@ class VernierAdapter(SensorAdapter):
                     node, source="hardware", quality_flag="estimated",
                     scenario="observed", **physical,
                 )
+            elif (kept := self._last_known(r)) is not None:
+                self._kept = True
+                readings[readings.index(r)] = kept
             else:
                 # No hardware: keep simulated values but flag the gap clearly.
                 r["quality_flag"] = "missing"
