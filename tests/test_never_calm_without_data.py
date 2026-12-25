@@ -211,6 +211,16 @@ def test_a_flood_measured_only_now_and_then_is_seen(leaf, gap):
         assert leaf.blind("too_far")["water_level"] == level_at(30)
 
 
+@pytest.mark.parametrize("second, apart, counts", [(14.9, 40, True), (15.2, 40, False), (12.0, 62, False)])
+def test_two_lone_depths_count_up_to_3_cm_and_60_s_apart(leaf, second, apart, counts):
+    flood(leaf, 0, 0)
+    leaf.blind("no_echo")
+    assert leaf.depth(12.0)["water_level"] < CALM_LEVEL_M
+    for _ in range(apart // 2 - 1):
+        leaf.blind("no_echo")
+    assert (leaf.depth(second)["water_level"] == level_at(12.0)) == counts
+
+
 def test_depths_now_and_then_that_do_not_agree_are_a_sensor_to_check(leaf):
     """A lone depth that does not count must not start the minute of "check the sensor" again."""
     flood(leaf, 0, 0)
