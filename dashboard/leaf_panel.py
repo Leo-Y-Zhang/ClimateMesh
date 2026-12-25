@@ -100,7 +100,8 @@ def _rows(status: dict, now: datetime) -> list[dict]:
         rows.append(("Rain gauge", rain))
         if status.get("water_level_m") is not None:
             rows.append(("Water level used",
-                         f"{status['water_level_m']:.2f} m, from the {status.get('water_from')}"))
+                         f"{status['water_level_m']:.2f} m, from the {status.get('water_from')}"
+                         + ("" if status.get("state") == "live" else ", old")))
         rows += [("Health", _health(reading)),
                  ("Board", f"{reading['board']}, reading #{reading['seq']}, "
                            f"up {age_phrase(reading['uptime_s']).removesuffix(' ago')}")]

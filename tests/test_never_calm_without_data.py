@@ -96,7 +96,8 @@ def level_at(cm):
 
 
 def flood(leaf, *depths):
-    for cm in depths:
+    """Measure each depth once and the last one twice: a depth counts from the second on."""
+    for cm in (*depths, depths[-1]):
         reading = leaf.depth(cm)
     return reading
 
@@ -123,7 +124,8 @@ def test_a_drowned_sensor_stays_at_the_highest_level_whatever_it_says_next(leaf,
     assert leaf.moved()["water_level"] == MAX_LEVEL_M
     reading = leaf.silent(3600)
     assert (reading["water_level"], reading["quality_flag"]) == (MAX_LEVEL_M, "stale")
-    assert leaf.depth(1.0)["water_level"] == level_at(1.0)            # it measures again
+    assert flood(leaf, 1.0)["water_level"] == MAX_LEVEL_M
+    assert leaf.depth(1.0)["water_level"] == level_at(1.0)     # it measures again: three in a row
     assert leaf.messages() == []
 
 
@@ -151,17 +153,65 @@ def test_steady_or_falling_water_behind_a_leaf_keeps_its_level(leaf):
     assert leaf.blind("too_close")["water_level"] == level_at(6)
     reading = leaf.blind("too_close", after=300)
     assert (reading["water_level"], reading["quality_flag"]) == (level_at(6), "stale")
-    leaf.depth(6.9)                                     # 0.9 cm is not a rise
+    flood(leaf, 6.9)                                    # 0.9 cm is not a rise
     assert leaf.blind("too_close")["water_level"] == level_at(6.9)
 
 
 def test_rising_means_within_the_last_ten_minutes(leaf):
-    leaf.depth(3.0)
-    leaf.depth(5.0, after=601)
-    assert leaf.blind("too_close")["water_level"] == level_at(5.0)
-    leaf.depth(5.0)
-    leaf.depth(6.0, after=590)
+    for cm in (3.0, 3.3, 3.6, 3.9, 4.2, 4.2):
+        leaf.depth(cm, after=200)
+    assert leaf.blind("too_close")["water_level"] == level_at(4.2)
+    flood(leaf, 4.2, 5.2)
     assert leaf.blind("too_close")["water_level"] == MAX_LEVEL_M
+
+
+# --- One lone echo decides nothing ------------------------------------------------------
+
+@pytest.mark.parametrize("then", ["too_close", "no_echo", "silent", "dry"])
+def test_one_echo_above_a_dry_floor_decides_nothing(leaf, then):
+    flood(leaf, 0.0)
+    levels = {leaf.depth(25.0)["water_level"]}              # an insect crosses the beam ...
+    for _ in range(60):                                     # ... and sits down on the sensor
+        reading = (leaf.silent(2) if then == "silent" else
+                   leaf.depth(0.0) if then == "dry" else leaf.blind(then))
+        levels.add(reading["water_level"])
+    assert max(levels) < CALM_LEVEL_M and leaf.hub.state == ("live" if then == "dry" else "fallback")
+    assert len(leaf.messages()) == (0 if then == "dry" else 1)
+
+
+def test_lone_echoes_far_apart_do_not_add_up(leaf):
+    flood(leaf, 0.0)
+    for _ in range(5):
+        assert leaf.depth(25.0)["water_level"] < CALM_LEVEL_M
+        for _ in range(8):
+            assert leaf.blind("too_close")["water_level"] < CALM_LEVEL_M
+
+
+def test_a_flood_counts_one_reading_later_even_if_every_other_round_hears_nothing(leaf):
+    calm = flood(leaf, 0.0)["water_level"]
+    assert leaf.depth(12.0)["water_level"] == calm
+    assert leaf.depth(12.0)["water_level"] == level_at(12.0)          # 2 seconds later
+    leaf.blind("no_echo")
+    leaf.depth(14.0)
+    leaf.blind("no_echo")
+    assert leaf.depth(14.0)["water_level"] == level_at(14.0)
+
+
+def test_the_first_depth_after_a_start_of_the_hub_counts_at_once(leaf):
+    assert leaf.depth(12.0)["water_level"] == level_at(12.0)
+
+
+@pytest.mark.parametrize("status, high", [("too_close", MAX_LEVEL_M), ("no_echo", None)])
+def test_stray_dry_echoes_under_water_do_not_end_a_high_level(leaf, status, high):
+    high = high or flood(leaf, 0, 4, 8, 12)["water_level"]
+    flood(leaf, 0, 4, 8, 12)
+    leaf.blind(status)
+    for strays in (1, 2, 1, 2):                             # never three in a row
+        for _ in range(strays):
+            assert leaf.depth(0.0)["water_level"] == high
+        assert leaf.blind(status)["water_level"] == high
+    assert flood(leaf, 0.0)["water_level"] == high
+    assert leaf.depth(0.0)["water_level"] == level_at(0.0)            # the third: it is dry
 
 
 def test_a_centimetre_that_still_counts_as_dry_is_not_rising_water(tmp_path):
@@ -196,6 +246,7 @@ def test_a_leaf_that_falls_silent_in_a_flood_keeps_its_level(leaf, detector):
     message, = leaf.messages()
     assert "stopped answering" in message and "stays at a high level" in message
     assert leaf.hub.state == "held"
+    flood(leaf, 0.0)
     assert leaf.depth(0.0)["water_level"] < CALM_LEVEL_M          # only a depth ends it
     assert leaf.messages() == []
 
@@ -447,7 +498,8 @@ def test_a_lost_sensor_does_not_use_up_the_engines_own_alert(leaf, detector):
     leaf.depth(0.0)
     leaf.silent(61)
     run.raise_sensor_alerts(leaf.hub, {}, now=0.0)
-    leaf.answer = leaf_payload(depth=12.0, seq=50, day=leaf.day)     # back, and it sees a flood
+    leaf.depth(12.0)                                                 # back, and it sees a flood
+    leaf.answer = leaf_payload(depth=12.0, seq=50, day=leaf.day)
     assert run.run_once(leaf.hub, detector, "normal", 0.0)["alerts"] == 1
     alert = get_alerts(1)[0]
     assert (alert["alert_type"], alert["severity"]) == ("sensor-check", "warning")

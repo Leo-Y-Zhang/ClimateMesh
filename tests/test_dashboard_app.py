@@ -105,7 +105,8 @@ def test_recent_alerts_are_limited_and_playbooks_grouped(detector):
     assert not at.exception, [e.message for e in at.exception]
     overview = at.tabs[1]
     table = overview.dataframe[0].value
-    assert list(table.columns) == ["Time", "Node", "Severity", "Type", "Message"]
+    assert list(table.columns) == ["Time", "Node", "Severity", "Type", "Source", "Data",
+                                   "Message"]
     assert len(table) == 12
     assert {e.label for e in overview.expander} == {
         "What to do about this flood alert", "What to do about this sensor-check alert",
@@ -145,7 +146,7 @@ def test_dashboard_renders_with_accessibility_and_data(detector, offline):
     assert all(t["marker"]["color"] == palette[t["name"]] for t in bars)
     assert not any(t["type"] == "pie" for fig in figures for t in fig["data"])
     band_counts = [m.value for m in at.tabs[1].markdown if 'class="risk-band"' in m.value]
-    assert len(band_counts) == 4
+    assert len(band_counts) == 5          # the four levels and NO READING
     for band, colour in palette.items():
         assert any(band in label and f"background:{colour}" in label for label in band_counts)
 

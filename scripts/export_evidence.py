@@ -33,8 +33,10 @@ for _stream in (sys.stdout, sys.stderr):
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from data.database import (
-    count_rows, fetch_all, get_latest_run_meta, get_risk_scores, init_db,
+    count_rows, fetch_all, get_latest_readings_per_node, get_latest_run_meta,
+    get_risk_scores, init_db,
 )
+from data.quality import origin_at
 
 OUT_DIR = Path(__file__).parent.parent / "evidence"
 
@@ -85,8 +87,10 @@ def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     readings = fetch_all("sensor_readings")
-    risks = fetch_all("risk_scores")
-    alerts = fetch_all("alerts")
+    # Neither table says how good its data was, so each row takes it from its reading.
+    risks = [dict(r, **origin_at(r["node_id"], r["timestamp"])) for r in fetch_all("risk_scores")]
+    alerts = [dict(a, quality_flag=origin_at(a["node_id"], a["timestamp"])["quality_flag"])
+              for a in fetch_all("alerts")]
 
     _write_csv(OUT_DIR / "readings.csv", readings)
     _write_csv(OUT_DIR / "risk_scores.csv", risks)
@@ -148,6 +152,12 @@ def main() -> int:
             "max_risk": max_risk,
             "highest_risk_node": (latest_risks[0]["node_id"] if latest_risks else None),
             "highest_risk_score": (latest_risks[0]["score"] if latest_risks else None),
+            "highest_risk_quality": (origin_at(latest_risks[0]["node_id"],
+                                               latest_risks[0]["timestamp"])["quality_flag"]
+                                     if latest_risks else None),
+            "nodes_without_a_good_reading": [
+                r["node_id"] for r in get_latest_readings_per_node()
+                if r["quality_flag"] in ("stale", "missing")],
             "data_sources_present": sources,
         },
     }

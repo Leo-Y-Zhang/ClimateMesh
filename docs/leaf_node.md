@@ -52,8 +52,12 @@ yet run on the real parts. Step 5 below is the first real power-on.
 9. **Never calm without data.** "No depth" is never read as "dry". If water was
    up when the leaf stopped answering or its sensor stopped seeing, the last
    level is kept, flagged `stale`, until there is a depth again. If the water was
-   rising and is now too close to measure, the node shows the highest level. A
-   dry sensor with a leaf or an insect in front of it never raises the level.
+   rising and is now too close to measure, the node shows the highest level. One
+   reading alone changes nothing: the middle one of the last three depths counts,
+   so an insect that crosses the beam and then sits on the sensor raises no level,
+   and a stray "dry" echo under water ends none. A flood is seen one reading
+   (2 seconds) later for it. Something in the beam for two readings or more still
+   counts as water.
    After 60 seconds without a depth an alert says "Check the sensor". The full
    table is at the top of `sensors/leaf_adapter.py`.
 

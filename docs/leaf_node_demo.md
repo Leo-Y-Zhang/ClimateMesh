@@ -32,8 +32,8 @@ risk engine and fails if any of them stops being true.
 6. On the dashboard: scenario **Normal**, the **Live Map** tab open. Have a jug
    with enough water for 6 to 7 cm in your tub, and a towel.
 
-Changes appear within about 5 to 8 seconds: the engine reads every 2 seconds,
-scores every 3 seconds, and the dashboard refreshes every 2 seconds.
+Changes appear within about 7 to 10 seconds: the engine reads every 2 seconds,
+believes a new depth when the next reading agrees, scores every 3 seconds, and the dashboard refreshes every 2 seconds.
 
 ## The script
 

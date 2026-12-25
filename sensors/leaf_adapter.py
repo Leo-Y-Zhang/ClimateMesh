@@ -50,8 +50,16 @@ beyond the dry ground (a knocked sensor). None of them means "dry":
   started                                  "missing"
   =======================  ==============  ========================  =================
 
+One reading alone decides nothing. A depth counts once a second one has come, and
+then the middle one of the last three is "the last depth", so a flood is seen one
+reading (2 s) later. After an answer without a depth a level falls only on three
+depths in a row. Only the first depth after a start of the hub counts at once. What
+this cannot tell from water: something in the beam for two readings or more. What it
+misses: water that rises over the sensor in under about 5 s, seen once at most.
+
 "Wet" is deeper than ``dry_depth_cm``. "Rising" is ``RISE_CM`` or more above the
-lowest depth of the ten minutes up to the last one. How long ago that last depth
+lowest depth of the ten minutes up to the last one (after a longer silence: above
+the last one before it). How long ago that last depth
 was changes nothing: silence never lowers a level. Past 60 s a level is kept only
 if the engine scores it above 0 (``CALM_LEVEL_M``) and the node's normal source is
 not higher still. Rain follows the same rule: when the leaf restarts, or its count
@@ -93,6 +101,11 @@ CALM_LEVEL_M = 1.2           # the water sub-score is 0 up to here
 # Rising: this much above the lowest depth of the ten minutes up to the last one.
 RISE_CM = 1.0
 RISE_WINDOW_S = 600.0
+# One lone round of pings decides nothing: an insect crosses the beam, a stray echo under
+# water says "dry". The middle one of the last three depths counts, so a flood is seen one
+# reading (2 s) later. After a gap, a level falls only on this many depths in a row.
+IN_A_ROW = 3
+AGREE_S = 15.0               # with answers without a depth in between, how far apart two may be
 # No water level explains a surface further away than the dry ground by more than
 # both of these. Very cold air alone reads about 5% long; the pings are good to 0.3 cm.
 BEYOND_DRY_CM = 3.0
@@ -470,6 +483,8 @@ class LeafNodeAdapter(SensorAdapter):
         self._old_boots: list[str] = []
         # What the leaf last knew about the water (the table at the top of this file).
         self._depths: list[tuple[float, float]] = []   # (when, cm): ten minutes up to the last
+        self._heard: list[tuple[float, float]] = []    # the last three as they came in
+        self._in_a_row = 0                             # answers with a depth since one without
         self._reached = False                          # rising water came too close to measure
         self._rain = {"day": None, "before": 0.0, "last": 0.0}   # mm counted today
         self._rain_level = 0.0
@@ -571,11 +586,25 @@ class LeafNodeAdapter(SensorAdapter):
 
     def _remember_depth(self, payload: dict, no_depth: str | None) -> None:
         if no_depth is None:
-            when = self._last["measured_at"]
-            self._depths = [(t, cm) for t, cm in self._depths if when - t <= RISE_WINDOW_S]
-            self._depths.append((when, payload["depth_cm"]))
-            self._reached = False
-        elif no_depth == "too_close" and self._depths:
+            when, cm = self._last["measured_at"], payload["depth_cm"]
+            self._in_a_row += 1
+            others = [d for d in self._heard
+                      if self._in_a_row > 1 or when - d[0] <= AGREE_S][-2:]
+            self._heard = others + [(when, cm)]
+            if self._depths:
+                if not others:
+                    return                       # a lone one: wait for the next, 2 s later
+                before = self._depths[-1][1]
+                cm = sorted([before, *(d for _, d in self._heard)][-3:])[1]
+                if self._in_a_row < IN_A_ROW:
+                    cm = max(cm, before)
+            self._depths = [d for d in self._depths if when - d[0] <= RISE_WINDOW_S]
+            self._depths.append((when, cm))
+            if self._in_a_row >= IN_A_ROW:
+                self._reached = False
+            return
+        self._in_a_row = 0
+        if no_depth == "too_close" and self._depths:
             last = self._depths[-1][1]
             rise = last - min(cm for _, cm in self._depths)
             if last > self.config.dry_depth_cm and rise >= RISE_CM:

@@ -19,7 +19,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from config.nodes import NEIGHBOUR_RADIUS_KM, NEIGHBOURS, NODES_BY_ID
-from dashboard.formatting import short_name
+from dashboard.formatting import UNREAD, short_name, shown_band
 
 # Approximate courses of the main waterways, used only for orientation (traced
 # by hand from bridge and lock positions, not surveyed). Each is a list of
@@ -98,6 +98,7 @@ BAND_COLOURS = {band: colour for band, _, _, colour in BANDS}
 _WATER = "#a9cde6"
 _LINK = "#b8c2d1"
 _INK = "#2d3748"
+_UNKNOWN = "#697580"          # a place without a good reading
 _MUTED = "#8a94a6"
 
 
@@ -178,6 +179,13 @@ def offline_map(df: pd.DataFrame, height: int = 560,
         name="mesh link", showlegend=False))
 
     score = pd.to_numeric(df["score"], errors="coerce").fillna(0).clip(0, 100)
+    quality = list(_column(df, "quality_flag", "ok"))
+    points = list(zip(df["node_id"], map(shown_band, df["level"], quality), score.round(0),
+                      df["source"], _column(df, "dominant_hazard", "risk"), quality,
+                      [short_name(n) for n in df["node_name"]]))
+    hover = ("<b>%{text}</b> (%{customdata[0]})<br>risk %{customdata[2]}/100 · "
+             "<b>%{customdata[1]}</b><br>main hazard: %{customdata[4]}"
+             "<br>source: %{customdata[3]} · data: %{customdata[5]}<extra></extra>")
     fig.add_trace(go.Scatter(
         x=df["longitude"], y=df["latitude"], mode="markers+text",
         text=[short_name(n) for n in df["node_name"]],
@@ -195,12 +203,22 @@ def offline_map(df: pd.DataFrame, height: int = 560,
                 orientation="h", x=0.5, xanchor="center", y=0, yanchor="top",
                 outlinewidth=0),
             line=dict(width=1.5, color="white"), opacity=0.95),
-        customdata=list(zip(df["node_id"], df["level"], score.round(0), df["source"],
-                            _column(df, "dominant_hazard", "risk"))),
-        hovertemplate="<b>%{text}</b> (%{customdata[0]})<br>risk %{customdata[2]}/100 · "
-                      "<b>%{customdata[1]}</b><br>main hazard: %{customdata[4]}"
-                      "<br>source: %{customdata[3]}<extra></extra>",
-        showlegend=False))
+        customdata=points, hovertemplate=hover, showlegend=False))
+    # A place without a good reading: a question mark, on grey instead of a calm green.
+    unread = [i for i, q in enumerate(quality) if q in UNREAD]
+    if unread:
+        from dashboard.accessibility import text_on
+        bands = [df["level"].iloc[i] for i in unread]
+        fill = [_UNKNOWN if b == "SAFE" else (colours or BAND_COLOURS).get(b, _UNKNOWN)
+                for b in bands]
+        fig.add_trace(go.Scatter(
+            x=df["longitude"].iloc[unread], y=df["latitude"].iloc[unread], mode="markers+text",
+            text=["<b>?</b>"] * len(unread), textposition="middle center",
+            textfont=dict(size=13, color=[text_on(f) for f in fill]),
+            marker=dict(size=[max(18, 12 + score.iloc[i] * 0.2) for i in unread], color=fill,
+                        line=dict(width=1.5, color="white")),
+            customdata=[points[i] for i in unread], name="no good reading",
+            hovertemplate=hover.replace("%{text}", "%{customdata[6]}"), showlegend=False))
 
     _scale_bar(fig)
     _key(fig)

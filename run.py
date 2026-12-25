@@ -163,7 +163,9 @@ def run_once(adapter, detector, scenario: str, tick: float) -> dict:
         if maybe_alert(reading, risk):
             alerts += 1
     avg = sum(r["score"] for r in results) / len(results) if results else 0.0
-    return {"nodes": len(readings), "avg_risk": round(avg, 1), "alerts": alerts}
+    unread = sum(r["quality_flag"] in ("stale", "missing") for r in latest)
+    return {"nodes": len(readings), "avg_risk": round(avg, 1), "alerts": alerts,
+            "no_good_reading": unread}
 
 
 async def _sensor_loop(adapter, default_scenario: str, judge: bool, interval: float):
@@ -298,7 +300,7 @@ def main(argv=None) -> int:
             adapter.cleanup()
             print(f"[once] mode={args.mode} scenario={scenario} source={source} "
                   f"nodes={summary['nodes']} avg_risk={summary['avg_risk']} "
-                  f"alerts={summary['alerts']}")
+                  f"alerts={summary['alerts']} no_good_reading={summary['no_good_reading']}")
             return 0
 
         asyncio.run(main_async(args, adapter, detector, source, notes))

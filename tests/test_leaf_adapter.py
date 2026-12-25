@@ -326,10 +326,11 @@ def test_a_restarted_leaf_is_accepted_but_its_old_session_is_not(tmp_path):
     fetch = ScriptedLeaf(leaf_payload(depth=6.0, seq=40, boot_id="aaaaaaaa"))
     adapter = bench(fetch, tmp_path, clock)
     adapter.read_all("normal", 0.0)
-    fetch.answers = [leaf_payload(depth=2.0, seq=1, boot_id="bbbbbbbb")]   # rebooted
-    clock.t += 2
-    adapter.read_all("normal", 0.0)
-    assert adapter.last_error is None
+    for seq in (1, 2, 3):                                                  # rebooted
+        fetch.answers = [leaf_payload(depth=2.0, seq=seq, boot_id="bbbbbbbb")]
+        clock.t += 2
+        adapter.read_all("normal", 0.0)
+        assert adapter.last_error is None
     fetch.answers = [leaf_payload(depth=9.0, seq=41, boot_id="aaaaaaaa")]  # an old answer
     clock.t += 2
     reading = node_reading(adapter.read_all("normal", 0.0))
