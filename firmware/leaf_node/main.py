@@ -1,5 +1,6 @@
 # Runs at power-on. The leaf node's code is in leaf_hw.py (pins, Wi-Fi, web
-# server) and leaf_logic.py (the arithmetic); its settings are in config.py.
+# server), leaf_logic.py (the arithmetic) and leaf_diary.py (what it remembers);
+# its settings are in config.py.
 import time
 
 import machine
