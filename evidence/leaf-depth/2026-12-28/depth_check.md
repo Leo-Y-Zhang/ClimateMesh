@@ -15,6 +15,8 @@ Measurements with no depth, retried: 0. The SD in the last row is of all the err
 
 ![Sensor depth against ruler depth](depth_check.png)
 
+The 0.0 row is the empty box, so 16 of the 24 readings are readings of water.
+
 Left out of the table, kept in `depth_check.json`: a first series at 1.9 cm, disturbed while the water
 settled. It read 1.1 to 7.4 cm and was measured again about a minute later. What was measured, how, and what
 this does not show: [README.md](README.md).

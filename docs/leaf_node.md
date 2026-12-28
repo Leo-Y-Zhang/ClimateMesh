@@ -18,9 +18,9 @@ the parts arrived: the firmware's logic, the hub's polling and checks, the
 dashboard panel and the demo story are covered by automated tests that use
 stand-ins for the Pico and its sensors (`tests/test_leaf_*.py`). On 28 December
 2026 one node was put together and the firmware ran on the real parts for the
-first time, without a change. In a small box of still water, at 0, 0.9 and 1.9 cm
-on a ruler, the node's means of 8 readings were 0.00, 0.76 and 1.80 cm; single
-readings were off by up to 0.7 cm. One series was disturbed while the water
+first time, without a change. In a small box, empty and then with 0.9 and 1.9 cm of
+still water on a ruler, the node's means of 8 readings were 0.00, 0.76 and 1.80 cm;
+single readings were off by up to 0.7 cm. One series was disturbed while the water
 settled (1.1 to 7.4 cm at a depth of 1.9 cm) and was measured again; both are kept.
 This is a first indoor bench check, not an accuracy for a flood: no deeper water,
 no moving water, no rain and nothing outdoors has been measured, the rain per tip
@@ -272,9 +272,10 @@ prices). For comparison, each sensor in New York's FloodNet street-flooding
 network costs about $200 (Derouin, S. (2024), "Alerting communities to
 hyperlocalized urban flooding", *Eos*, 9 May 2024,
 <https://eos.org/research-spotlights/alerting-communities-to-hyperlocalized-urban-flooding>).
-This leaf is made from hobby parts. It has had this check once, at three depths
-up to 1.9 cm ([the first readings](../evidence/leaf-depth/2026-12-28/README.md)). That
-is too little to state an accuracy for flood water, so none is stated here.
+This leaf is made from hobby parts. It has had this check once, in an empty box and at
+two depths of water, 0.9 and 1.9 cm
+([the first readings](../evidence/leaf-depth/2026-12-28/README.md)). That is too little
+to state an accuracy for flood water, so none is stated here.
 
 You need: a straight-sided tub at least 30 cm across (a plastic storage box),
 a ruler, a jug of water, and something to hold the sensor steady.
@@ -360,11 +361,13 @@ calibration.
   `socket`, `mpremote`), for MicroPython 1.29.
 - **Checked once on the real parts, on a bench (28 December 2026):** the firmware
   on a Pico 2 W with MicroPython 1.29.0, joining a Wi-Fi network and answering
-  `GET /reading`; the distance to a bare floor (70.9 cm, ruler 71 cm); three depths
-  of still water up to 1.9 cm, one of them after a disturbed series; tips made by
-  hand, with the switch's bounces ignored.
+  `GET /reading`; the distance to a bare floor (70.9 cm, ruler 71 cm); an empty box and
+  two depths of still water, 0.9 and 1.9 cm, the second after a disturbed series.
   [Numbers and limits](../evidence/leaf-depth/2026-12-28/README.md).
-- **Not checked yet:** deeper, moving or dirty water, the sensor's full range, the
-  rain per tip with a known volume of water (step 7), real rain, Wi-Fi on your
-  network, days of running, the closed box, and outdoor use. Run step 8 on your own
-  node and keep its results as evidence.
+- **Checked without the firmware:** the rain gauge's switch. Before the firmware was on
+  the board, a small test program with the same rule for bounces counted 37 tips made
+  by hand.
+- **Not checked yet:** the firmware's own count of real tips, deeper, moving or dirty
+  water, the sensor's full range, the rain per tip with a known volume of water
+  (step 7), real rain, Wi-Fi on your network, days of running, the closed box, and
+  outdoor use. Run step 8 on your own node and keep its results as evidence.

@@ -63,12 +63,15 @@ def test_the_first_readings_are_told_as_recorded():
     spread = f"{min(disturbed['readings_cm'])} to {max(disturbed['readings_cm'])} cm"
     note = (FIRST_READINGS / "README.md").read_text(encoding="utf-8")
     means = "{:.2f}, {:.2f} and {:.2f} cm".format(*(row["mean_cm"] for row in rows))
-    depths = "{:g}, {:g} and {:g} cm".format(*(row["reference_cm"] for row in rows))
+    empty, *wet = (row["reference_cm"] for row in rows)
+    assert empty == 0                               # an empty box is no depth of water
+    depths = "empty and then with {:g} and {:g} cm of still water".format(*wet)
     for text in (GUIDE, README, note, table):       # never the result without its disturbed series
         assert spread in " ".join(text.split())
     for text in (GUIDE, README, note):
         words = " ".join(text.split())
         assert means in words and depths in words and "not an accuracy for a flood" in words
+        assert "hree depths of" not in words and "3 depths of" not in words
     for text in (recorded, table, note):            # nothing of the network it was read on
         assert not re.search(r"\b(10|172|192)\.\d+\.\d+\.\d+\b|http://", text)
 

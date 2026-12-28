@@ -175,10 +175,10 @@ answer is behind it. Wiring, flashing, calibration and a ruler check:
 
 **First real readings, 28 December 2026.** The software was written and tested with
 stand-ins before the parts arrived; then the firmware ran on a real Pico 2 W without
-a change. In a small box of still water, at 0, 0.9 and 1.9 cm on a ruler, the node's
-means of 8 readings were 0.00, 0.76 and 1.80 cm. One series was disturbed while the
-water settled (1.1 to 7.4 cm at a depth of 1.9 cm) and was measured again. This is a
-small indoor bench check, not an accuracy for a flood: nothing deeper, no moving water
+a change. In a small box, empty and then with 0.9 and 1.9 cm of still water on a ruler,
+the node's means of 8 readings were 0.00, 0.76 and 1.80 cm. One series was disturbed
+while the water settled (1.1 to 7.4 cm at a depth of 1.9 cm) and was measured again.
+This is a small indoor bench check, not an accuracy for a flood: nothing deeper, no moving water
 and no rain has been measured, and the node is not in its box yet. All readings and
 limits: [evidence/leaf-depth/2026-12-28](evidence/leaf-depth/2026-12-28/README.md).
 
