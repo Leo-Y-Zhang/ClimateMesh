@@ -9,6 +9,7 @@ electronics, not the electronics.
 from __future__ import annotations
 
 import importlib.util
+import os
 import socket
 import sys
 import threading
@@ -35,6 +36,7 @@ def load_module(name: str, path: Path):
 
 
 logic = load_module("leaf_logic_under_test", FIRMWARE / "leaf_logic.py")
+diary = load_module("leaf_diary_under_test", FIRMWARE / "leaf_diary.py")
 
 
 def echo_for(cm: float, air_temp_c: float = 15.0) -> int:
@@ -74,12 +76,11 @@ class FakePin:
 
 class FakeWLAN:
     PM_NONE = 0xA11140
-    joins_needed = 1                  # isconnected() polls before it reports True
+    in_reach = True                   # is there a network to join?
     first_status = 3
 
     def __init__(self, *args):
         self.calls: list = []
-        self.polls = 0
 
     def active(self, on):
         self.calls.append(("active", on))
@@ -94,8 +95,7 @@ class FakeWLAN:
         self.calls.append(("disconnect",))
 
     def isconnected(self):
-        self.polls += 1
-        return self.polls > FakeWLAN.joins_needed
+        return FakeWLAN.in_reach and any(call[0] == "connect" for call in self.calls)
 
     def status(self, what=None):
         return -58 if what == "rssi" else FakeWLAN.first_status
@@ -104,17 +104,59 @@ class FakeWLAN:
         return ("192.168.1.50", "255.255.255.0")
 
 
+class FakeTimer:
+    PERIODIC = "periodic"
+    made: list = []
+
+    def __init__(self, *, mode, period, callback):
+        self.mode, self.period, self.callback, self.stopped = mode, period, callback, False
+        FakeTimer.made.append(self)
+
+    def deinit(self):
+        self.stopped = True
+
+
+class FakeWatchdog:
+    made: list = []
+
+    def __init__(self, *, timeout):
+        self.timeout, self.fed = timeout, 0
+        FakeWatchdog.made.append(self)
+
+    def feed(self):
+        self.fed += 1
+
+
+class FakeServer:
+    """The listening socket: each accept() takes 200 ms, or hands over a waiting client."""
+
+    def __init__(self, clock):
+        self.clock, self.waiting, self.closed = clock, [], False
+
+    def accept(self):
+        if self.waiting:
+            return self.waiting.pop(0), ("192.168.1.2", 50000)
+        self.clock["ms"] += 200
+        raise OSError("timed out")
+
+    def close(self):
+        self.closed = True
+
+
 def load_leaf_hw(monkeypatch):
     """Import leaf_hw.py with MicroPython stand-ins; returns (module, fakes)."""
     FakePin.made = {}
-    FakeWLAN.joins_needed, FakeWLAN.first_status = 1, 3
+    FakeTimer.made, FakeWatchdog.made = [], []
+    FakeWLAN.in_reach, FakeWLAN.first_status = True, 3
     clock = {"ms": 0}
+    registers: dict = {}
     echoes: list[int] = []
 
     machine = types.ModuleType("machine")
     machine.Pin = FakePin
     machine.time_pulse_us = lambda pin, level, timeout: echoes.pop(0) if echoes else -2
     machine.reset = lambda: None
+    machine.Timer, machine.WDT, machine.mem32 = FakeTimer, FakeWatchdog, registers
     network = types.ModuleType("network")
     network.WLAN = FakeWLAN
     network.STAT_WRONG_PASSWORD, network.STAT_NO_AP_FOUND, network.STAT_CONNECT_FAIL = -3, -2, -1
@@ -134,16 +176,24 @@ def load_leaf_hw(monkeypatch):
     config.WIFI_SSID = "test-network"
 
     for name, module in (("machine", machine), ("network", network), ("ntptime", ntptime),
-                         ("config", config), ("leaf_logic", logic)):
+                         ("config", config), ("leaf_logic", logic), ("leaf_diary", diary)):
         monkeypatch.setitem(sys.modules, name, module)
+    if not hasattr(os, "uname"):         # Windows
+        monkeypatch.setattr(os, "uname", lambda: types.SimpleNamespace(machine="stand-in"),
+                            raising=False)
+        monkeypatch.setattr(os, "statvfs", lambda path: (4096, 4096, 640, 600), raising=False)
     real_time = sys.modules["time"]
     sys.modules["time"] = fake_time      # only while leaf_hw imports it
     try:
         module = load_module("leaf_hw_under_test", FIRMWARE / "leaf_hw.py")
     finally:
         sys.modules["time"] = real_time
+    servers: list = []
+    monkeypatch.setattr(module, "listen",
+                        lambda: servers.append(FakeServer(clock)) or servers[-1])
     return module, types.SimpleNamespace(clock=clock, echoes=echoes, ntptime=ntptime,
-                                         config=config)
+                                         config=config, time=fake_time, servers=servers,
+                                         registers=registers)
 
 
 def leaf_payload(depth=0.0, *, seq=1, boot_id="0a1b2c3d", age_s=0.5, day="2026-12-15",

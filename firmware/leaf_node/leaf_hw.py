@@ -1,9 +1,11 @@
 """Hardware layer of the Climate Mesh leaf node (MicroPython, Pico W or Pico 2 W).
 
-It reads the ultrasonic sensor and the rain gauge, joins Wi-Fi, sets the clock
-when it can, and answers GET /reading on port 80 with the latest reading as
-JSON. The arithmetic lives in leaf_logic.py and the settings in config.py.
-main.py calls run() at power-on.
+It reads the ultrasonic sensor and the rain gauge, writes a line in the diary
+every five minutes, joins Wi-Fi and sets the clock when it can, and answers GET
+/reading (the latest reading as JSON) and GET /log (the diary) on port 80. Rain,
+depth and diary never wait for the Wi-Fi. The arithmetic lives in leaf_logic.py,
+the diary in leaf_diary.py and the settings in config.py. main.py calls run() at
+power-on.
 """
 
 import binascii
@@ -16,7 +18,8 @@ import machine
 import network
 import ntptime
 
-from leaf_logic import LeafNode, london_day, respond
+from leaf_diary import EVERY_S, Diary, Span, seconds_to_next_line
+from leaf_logic import LeafNode, http_head, log_start, london_day, respond
 
 try:
     import config
@@ -95,28 +98,52 @@ def read_echoes():
     return echoes
 
 
-def join_wifi():
-    """Connect to the Wi-Fi network in config.py, trying until it works."""
-    wlan = network.WLAN()                             # the station (client) interface
-    wlan.active(True)
-    wlan.config(pm=wlan.PM_NONE)                      # no power saving: answer the hub at once
-    attempt = 0
-    while not wlan.isconnected():
-        attempt += 1
-        print("Joining Wi-Fi %r, attempt %d" % (config.WIFI_SSID, attempt))
-        wlan.connect(config.WIFI_SSID, config.WIFI_PASSWORD)
-        for _ in range(20):
-            if wlan.isconnected():
-                break
-            led.toggle()                              # slow blink while joining
-            time.sleep(1)
-        else:
-            status = wlan.status()
+class Wifi:
+    """Joins the network in config.py, and joins it again whenever it is lost.
+
+    step() looks once and never waits, so the rest goes on without a network.
+    """
+
+    def __init__(self):
+        self.wlan = network.WLAN()                    # the station (client) interface
+        self.wlan.active(True)
+        self.wlan.config(pm=self.wlan.PM_NONE)        # no power saving: answer the hub at once
+        self.online = self.trying = False
+        self.attempt = 0
+        self.next_step = 0
+
+    def step(self, now):
+        """One look at the network at ``now`` (ms since power-on). True while it is there."""
+        if self.wlan.isconnected():
+            if not self.online:
+                led.off()
+                print("Ready: http://%s/reading" % self.wlan.ipconfig("addr4")[0])
+            self.online, self.trying, self.attempt = True, False, 0
+            return True
+        if self.online:
+            print("Wi-Fi lost: joining again")
+            self.online, self.next_step = False, now
+        if now >= self.next_step:
+            try:
+                self._next(now)
+            except OSError as error:
+                print("  the radio said", repr(error))
+        led.value(now // 1000 % 2 if self.trying else 0)     # slow blink while joining
+        return False
+
+    def _next(self, now):
+        if self.trying:                               # 20 seconds were not enough
+            self.trying = False
+            self.next_step = now + min(60, 5 * self.attempt) * 1000
+            status = self.wlan.status()
             print("  not connected yet:", WIFI_PROBLEMS.get(status, "status %d" % status))
-            wlan.disconnect()
-            time.sleep(min(60, 5 * attempt))
-    led.off()
-    return wlan
+            self.wlan.disconnect()
+        else:
+            self.trying = True
+            self.next_step = now + 20000
+            self.attempt += 1
+            print("Joining Wi-Fi %r, attempt %d" % (config.WIFI_SSID, self.attempt))
+            self.wlan.connect(config.WIFI_SSID, config.WIFI_PASSWORD)
 
 
 def sync_clock():
@@ -142,18 +169,34 @@ def signal(wlan):
         return None
 
 
-def serve(conn, uptime_ms):
-    """Answer one HTTP request, then hang up. The LED is lit while it does."""
+def serve(conn, uptime_ms, log=None):
+    """Answer one HTTP request, then hang up. The LED is lit while it does.
+
+    ``log(start)`` gives the diary's lines as (size, parts). A client has three
+    seconds to ask, however slowly it sends.
+    """
     led.on()
+    started = time.ticks_ms()
     try:
-        conn.settimeout(2)
         request = b""
         while b"\r\n\r\n" not in request and len(request) < 2048:
+            left = 3000 - time.ticks_diff(time.ticks_ms(), started)
+            if left <= 0:
+                return
+            conn.settimeout(left / 1000)
             chunk = conn.recv(512)
             if not chunk:
                 break
             request += chunk
-        conn.sendall(respond(request, lambda: node.payload(uptime_ms)))
+        conn.settimeout(2)
+        start = log_start(request) if log else None
+        if start is None:
+            conn.sendall(respond(request, lambda: node.payload(uptime_ms)))
+        else:
+            size, parts = log(start)
+            conn.sendall(http_head(200, "text/plain", size))
+            for part in parts:
+                conn.sendall(part)
     except OSError:
         pass                                          # the client went away
     finally:
@@ -170,38 +213,126 @@ def listen():
     return server
 
 
+class Guard:
+    """Restarts the Pico when it hangs, as nobody is there to pull the plug.
+
+    The chip's watchdog restarts it unless it is fed every 8 seconds. A timer
+    feeds it, so that a slow but working step (a name server that does not
+    answer) is no reason to restart; but only while the main loop has said
+    alive() in the last two minutes.
+    """
+
+    def __init__(self):
+        self.alive()
+        self.timer = machine.Timer(mode=machine.Timer.PERIODIC, period=1000, callback=self._feed)
+        self.dog = machine.WDT(timeout=8000)
+
+    def alive(self):
+        self.seen = time.ticks_ms()
+
+    def _feed(self, timer):
+        if time.ticks_diff(time.ticks_ms(), self.seen) < 120000:
+            self.dog.feed()
+
+    def stop(self):
+        """Switch the watchdog off, or copying files with mpremote would be cut off.
+
+        MicroPython has no call for this: it clears the ENABLE bit (30) of the
+        chip's WATCHDOG_CTRL register, through the address that clears bits.
+        """
+        base = 0x400D8000 if "RP2350" in node.board else 0x40058000
+        machine.mem32[base + 0x3000] = 1 << 30
+        self.timer.deinit()
+
+
+class Leaf:
+    """The main loop, one turn at a time. Nothing in it waits for the Wi-Fi."""
+
+    def __init__(self, root="/"):
+        self.uptime = Uptime()
+        self.span = Span()
+        self.diary = Diary(root, node.boot_id)
+        self.wifi = Wifi()
+        self.server = None
+        self.clock_set = False
+        self.next_measure = self.next_clock = 0
+        self.next_line = EVERY_S * 1000
+        self.slowest_write_ms = 0
+
+    def turn(self):
+        now = self.uptime.ms()
+        node.tick(now, today(self.clock_set, now), rain.value())
+        if now >= self.next_measure:
+            self.next_measure = now + config.MEASURE_EVERY_S * 1000
+            self.measure()
+        if now >= self.next_line:
+            self.write_line()
+        if not self.wifi.step(now):
+            if self.server:
+                self.server.close()
+                self.server = None
+            time.sleep_ms(200)
+            return
+        if now >= self.next_clock:
+            self.set_clock()
+        try:
+            if self.server is None:
+                self.server = listen()
+            conn, _ = self.server.accept()
+        except OSError:
+            return                                    # nobody asked this time round
+        serve(conn, self.uptime.ms(), self.log)
+
+    def utc(self):
+        return int(time.time()) if self.clock_set else None
+
+    def measure(self):
+        seen = node.measure(read_echoes(), self.uptime.ms(), "ntp" if self.clock_set else "unset",
+                            signal(self.wifi.wlan))
+        health = seen["health"]
+        self.span.add(seen["distance_cm"], seen["depth_cm"], health["distance"],
+                      health["pings_valid"], health["pings"])
+        if health["rain_switch"] != "ok":
+            self.span.rain_switch_stuck = True
+        gc.collect()
+
+    def set_clock(self):
+        """Ask the internet for the time: every 10 minutes until it answers, then daily."""
+        if sync_clock():
+            if not self.clock_set:                    # from now on, lines fall on the clock
+                self.clock_set = True
+                self.next_line = self.uptime.ms() + seconds_to_next_line(self.utc()) * 1000
+            self.next_clock = self.uptime.ms() + 86400000
+        else:
+            self.next_clock = self.uptime.ms() + 600000
+
+    def write_line(self):
+        """Tips are counted by an interrupt, which waits for the flash and is not lost."""
+        started = time.ticks_ms()
+        if not self.diary.add(self.utc(), self.uptime.ms() // 1000, node.debouncer.tips, self.span):
+            print("Diary:", self.diary.problem)
+        self.slowest_write_ms = max(self.slowest_write_ms,
+                                    time.ticks_diff(time.ticks_ms(), started))
+        wait = seconds_to_next_line(self.utc()) if self.clock_set else EVERY_S
+        self.next_line = self.uptime.ms() + wait * 1000
+
+    def log(self, start):
+        """The answer to GET /log?from=start: the diary, and what it takes to read it."""
+        return self.diary.answer(start, {
+            "boot_id": node.boot_id, "uptime_s": self.uptime.ms() // 1000, "utc": self.utc(),
+            "tips_total": node.debouncer.tips, "mm_per_tip": node.rain.mm_per_tip,
+            "dry_distance_cm": node.dry_distance_cm, "slowest_write_ms": self.slowest_write_ms})
+
+
 def run():
     print("Climate Mesh leaf node on", node.board)
     network.country(config.COUNTRY)
     network.hostname(config.HOSTNAME)
-    wlan = join_wifi()
-    clock_set = sync_clock()
-    server = listen()
-    uptime = Uptime()
-    now = uptime.ms()
-    node.tick(now, today(clock_set, now), rain.value())
-    node.measure(read_echoes(), uptime.ms(), "ntp" if clock_set else "unset", signal(wlan))
-    print("Ready: http://%s/reading" % wlan.ipconfig("addr4")[0])
-    next_measure = now + config.MEASURE_EVERY_S * 1000
-    next_clock = now + (86400000 if clock_set else 600000)
-    while True:
-        now = uptime.ms()
-        node.tick(now, today(clock_set, now), rain.value())
-        if now >= next_measure:
-            node.measure(read_echoes(), uptime.ms(), "ntp" if clock_set else "unset",
-                         signal(wlan))
-            next_measure = now + config.MEASURE_EVERY_S * 1000
-            gc.collect()
-        if now >= next_clock:                         # retry every 10 min, then daily
-            clock_set = sync_clock() or clock_set
-            next_clock = now + (86400000 if clock_set else 600000)
-        if not wlan.isconnected():
-            print("Wi-Fi lost: reconnecting")
-            server.close()
-            wlan = join_wifi()
-            server = listen()
-        try:
-            conn, _ = server.accept()
-        except OSError:
-            continue                                  # nobody asked this time round
-        serve(conn, uptime.ms())
+    guard = Guard()
+    try:
+        leaf = Leaf()
+        while True:
+            guard.alive()
+            leaf.turn()
+    finally:                                          # Ctrl-C, or an error that main.py prints
+        guard.stop()
