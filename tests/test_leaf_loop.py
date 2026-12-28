@@ -61,6 +61,7 @@ def test_the_leaf_counts_and_writes_with_no_wifi_at_all(leaf, hw):
     assert [int(line[4]) for line in lines] == [2, 1, 1]
     assert [line[5:7] for line in lines] == [["40.0", "10.0"]] * 3
     assert int(lines[0][8]) > 500 and lines[0][7] == lines[0][8]
+    assert [line[9] for line in lines] == ["oo"] * 3
     assert fakes.servers == []
 
 
@@ -100,6 +101,43 @@ def test_no_clock_server_leaves_the_lines_without_a_time(leaf, hw):
     assert [line[1] for line in lines_of(leaf)][-1] == str(MARK + 900)
 
 
+@pytest.mark.parametrize("answers, asked", [(True, 2), (False, 25 * 6)])
+def test_the_time_is_asked_for_daily_and_every_ten_minutes_until_it_is_told(leaf, hw, answers,
+                                                                            asked):
+    module, fakes = hw
+    fakes.config.MEASURE_EVERY_S = 60
+    times = []
+
+    def settime():
+        times.append(fakes.clock["ms"])
+        if not answers:
+            raise OSError("timed out")
+
+    fakes.ntptime.settime = settime
+    turn_until(leaf, fakes, 5)
+    fakes.servers[-1].wait_ms = 5000                              # the same day in fewer turns
+    turn_until(leaf, fakes, 25 * 3600)
+    assert abs(len(times) - asked) <= 2
+
+
+def test_a_lost_network_is_joined_again_at_once_and_then_with_patience(hw, capsys):
+    module, fakes = hw
+    wifi = module.Wifi()
+    joins = []
+    connect = wifi.wlan.connect
+    wifi.wlan.connect = lambda *names: joins.append(second) or connect(*names)
+    for second in range(600):
+        wifi.step(second * 1000)
+    assert joins == [0] and capsys.readouterr().out.count("Ready:") == 1
+    FakeWLAN.in_reach = False
+    for second in range(600, 1200):
+        wifi.step(second * 1000)
+    assert joins[:5] == [0, 600, 625, 655, 690]       # 20 s for each try, then 5, 10, 15 ... s
+    assert max(b - a for a, b in zip(joins[1:], joins[2:])) <= 80
+    assert wifi.wlan.calls[0] == ("active", True)
+    assert capsys.readouterr().out.count("Wi-Fi lost") == 1
+
+
 def test_a_radio_that_refuses_to_join_is_not_fatal(leaf, hw):
     module, fakes = hw
 
@@ -124,6 +162,9 @@ def test_a_stuck_rain_switch_is_in_the_line(leaf, hw):
     (b"GET /log HTTP/1.1\r\nHost: leaf\r\n\r\n", 0),
     (b"GET /log?from=1025 HTTP/1.0\r\n\r\n", 1025),
     (b"GET /log?from=000000007 HTTP/1.0\r\n\r\n", 7),
+    (b"GET /log?from=999999999 HTTP/1.0\r\n\r\n", 999_999_999),
+    (b"GET /log?from=1: HTTP/1.0\r\n\r\n", None),
+    (b"GET /log?from=/ HTTP/1.0\r\n\r\n", None),
     (b"GET /log?from= HTTP/1.0\r\n\r\n", None),
     (b"GET /log? HTTP/1.0\r\n\r\n", None),
     (b"GET /log?from=-1 HTTP/1.0\r\n\r\n", None),

@@ -129,6 +129,7 @@ class FakeWatchdog:
 
 class FakeServer:
     """The listening socket: each accept() takes 200 ms, or hands over a waiting client."""
+    wait_ms = 200
 
     def __init__(self, clock):
         self.clock, self.waiting, self.closed = clock, [], False
@@ -136,7 +137,7 @@ class FakeServer:
     def accept(self):
         if self.waiting:
             return self.waiting.pop(0), ("192.168.1.2", 50000)
-        self.clock["ms"] += 200
+        self.clock["ms"] += self.wait_ms
         raise OSError("timed out")
 
     def close(self):
