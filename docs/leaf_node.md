@@ -448,7 +448,7 @@ second report with neither place nor dates, for publication.
   1.29.0 with its real file system, on a stand-in for the flash chip. The power was cut
   at every step of a write in four ways, and 400 times in a row: no finished line was
   lost or torn (`tests/micropython/power_cut.py`). Ninety days with twelve power cuts:
-  25,761 lines, none missing, and the busiest block of the flash was erased 176 times of
+  25,761 lines, none missing, and the busiest block of the flash was erased under 200 times of
   the 100,000 it is made for (`tests/micropython/ninety_days.py`). Not yet on the real
   Pico: a real power cut, the watchdog, weeks of running, and whether tips are counted
   while the flash is written (`scripts/leaf_update.py` tries that one).

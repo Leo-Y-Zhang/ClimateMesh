@@ -122,10 +122,12 @@ def world(monkeypatch, tmp_path):
     fakes.time.time = lambda: MARK - 100 + fakes.clock["ms"] // 1000
     module.machine.time_pulse_us = lambda pin, level, timeout: echo_for(40.0)
     world = types.SimpleNamespace(module=module, fakes=fakes, said=[], away=False, open_files=False,
+                                  asked=0, lose=0,
                                   leaf=module.Leaf(str(tmp_path) + "/"), at={}, start=0.0)
 
     def ask(address, path, timeout=5.0):
-        if world.away:
+        world.asked += 1
+        if world.away or world.lose and world.asked % world.lose == 0:
             raise leaf_collect.LeafAway("timed out")
         request = f"GET {path} HTTP/1.0\r\n\r\n".encode()
         start = logic.log_start(request)
@@ -216,16 +218,58 @@ def talkative(world):
     world.open_files = True
 
 
+def weak(world):
+    world.lose = 5                                    # every fifth question is lost
+
+
+def off_the_marks(world):
+    world.module.seconds_to_next_line = lambda utc: 290
+
+
+def half_deaf(world):
+    pings = []
+
+    def pulse(pin, level, timeout):
+        pings.append(1)
+        return echo_for(40.0) if len(pings) // 5 % 5 < 2 else -1
+    world.module.machine.time_pulse_us = pulse
+
+
+def one_bad_line(world):
+    def refuse(*words, add=world.leaf.diary.add, calls=[]):
+        calls.append(1)
+        world.leaf.diary.write_errors += len(calls) == 1
+        return add(*words)
+    world.leaf.diary.add = refuse
+
+
 @pytest.mark.parametrize("fault, said", [
     (restart, "restarted by itself"), (no_clock, "the clock is not set"),
     (deaf, "hears nothing most of the time (no_signal)"), (stuck, "stuck closed"),
     (full, "only 0 new lines"), (forgets, "tips were counted but 0 are in the diary"),
-    (talkative, "must not give out its files")])
+    (talkative, "must not give out its files"), (weak, "the Wi-Fi is weak there (-58 dBm"),
+    (off_the_marks, "not on the five-minute marks"), (half_deaf, "hears nothing most of the time"),
+    (one_bad_line, "1 lines could not be written")])
 def test_the_check_says_what_is_wrong(world, fault, said):
     world.at = {30: lambda: fault(world)} if fault is restart else {}
     if fault is not restart:
         fault(world)
     assert said in " ".join(world.check())
+
+
+def test_a_leaf_with_a_long_diary_passes_too(world):
+    span = world.module.Span()
+    for _ in range(700):
+        assert world.leaf.diary.add(MARK - 90_000, 300, 0, span)
+    world.at = {40 + i: lambda: tip(world) for i in range(0, 40, 2)}
+    assert world.check(20) == []
+    assert "700 lines so far" in world.said[0]
+
+
+@pytest.mark.parametrize("every", [23, 24, 25, 26, 27, 28, 29])
+def test_a_question_lost_now_and_then_is_no_fault(world, every):
+    world.lose = every
+    assert world.check() == []
 
 
 def test_a_leaf_that_never_answers(world):

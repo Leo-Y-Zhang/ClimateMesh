@@ -130,6 +130,16 @@ def read(address: str) -> dict:
     return json.loads(body)
 
 
+def status(address: str, path: str) -> int | None:
+    """The HTTP status for this path; None if three questions got no answer."""
+    for _ in range(3):
+        try:
+            return leaf_collect.ask(address, path)[0]
+        except LeafAway:
+            pass
+    return None
+
+
 def newest(address: str, info: dict, count: int) -> list[dict]:
     """The last ``count`` lines of the diary as rows (damaged ones are left out)."""
     start = max(info["first"], info["last"] - count + 1, 1)
@@ -191,7 +201,7 @@ def check(address: str, tips: int = 0, say=print, clock=time.monotonic,
     try:
         rows = newest(address, info, 250)
         for path in ("/leaf_hw.py", "/log?from=leaf_hw.py", "/log/../leaf_hw.py", "/"):
-            if leaf_collect.ask(address, path)[0] == 200:
+            if status(address, path) == 200:
                 wrong.append(f"the leaf answered {path}: it must not give out its files")
     except (LeafAway, NotADiary) as error:
         return [*wrong, f"the diary could not be read: {error}"]

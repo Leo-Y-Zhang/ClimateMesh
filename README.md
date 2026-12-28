@@ -37,7 +37,7 @@ not field measurements; the leaf node's
 [first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
 physical sensor here)*:
 
-- **1101/1101 automated tests pass** on Python 3.11 (Linux, 28 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **1132/1132 automated tests pass** on Python 3.11 (Linux, 28 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -195,7 +195,7 @@ has not run on the real Pico yet, and there is no comparison yet. How to do it:
 ## Quick start (any computer)
 
 **Prerequisites:** Python **3.11, 3.12 or 3.13** and `git`. The recorded-event
-replay was verified on Python 3.11.2; the current 1101-test suite passes on Python 3.11.
+replay was verified on Python 3.11.2; the current 1132-test suite passes on Python 3.11.
 CI runs 3.11 (what Raspberry Pi OS Bookworm
 ships) and 3.13 (what the Trixie-based release ships) on x86-64, plus 3.11 on
 a 64-bit Arm runner that installs prebuilt wheels only. Nothing else is needed
@@ -225,7 +225,7 @@ pytest
 step. One command runs everything a reviewer needs:
 
 ```bash
-python scripts/judge_validate.py   # smoke test + all 1101 tests + 2 demo cycles + export
+python scripts/judge_validate.py   # smoke test + all 1132 tests + 2 demo cycles + export
 python scripts/evaluate.py         # detection and false-alarm rates vs a thresholds-only baseline
 ```
 
@@ -815,7 +815,7 @@ action playbooks**, **mesh correlation**, a **local digital twin**, and
 ```bash
 python scripts/judge_validate.py     # one command: smoke + pytest + demos + export
 python scripts/demo_tour.py          # one command: all 5 scenarios, deterministic
-pytest                               # the full unit-test suite (1101 tests)
+pytest                               # the full unit-test suite (1132 tests)
 python scripts/smoke_test.py
 python scripts/run_validation.py --mode demo --scenario flood
 python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION

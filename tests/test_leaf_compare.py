@@ -7,6 +7,7 @@ import random
 import re
 from datetime import datetime, timedelta, timezone
 
+import numpy as np
 import pytest
 
 from scripts import leaf_collect, leaf_compare, rain_gap
@@ -93,7 +94,10 @@ def agency(monkeypatch):
                 items.append({"label": "River only", "lat": 51.43, "long": -0.28, "measures": []})
                 return url, json.dumps({"items": items}).encode()
             name = url.split("/measures/")[1].split("-rainfall")[0]
-            return url, self.csv.get(name, ea_csv(FIRST, [])).encode()
+            head, *lines = self.csv.get(name, ea_csv(FIRST, [])).splitlines()
+            asked = [line for line in lines                   # as the real one: max-date is left out
+                     if params["mineq-date"] <= line.split('"')[5] < params["max-date"]]
+            return url, "\n".join([head, *asked, ""]).encode()
 
     agency = Agency()
     agency.csv, agency.asked = {}, []
@@ -102,12 +106,20 @@ def agency(monkeypatch):
 
 
 def test_the_nearest_gauge_that_measured_is_taken_and_the_place_is_sent_roughly(agency):
-    agency.csv = {"Near Weir": ea_csv(FIRST, [0.2] * 4 * 48), "Far Hill": ea_csv(FIRST, [1] * 200)}
+    agency.csv = {"Near Weir": ea_csv(FIRST, [0.2] * 4 * 48), "Far Hill": ea_csv(FIRST, [1] * 200),
+                  "Dead": ea_csv(FIRST, [0.2] * 4 * 23)}      # it stopped before half of the time
     gauge, hours = leaf_compare.find_gauge(PLACE, FIRST + HOUR, FIRST + 48 * HOUR)
     assert gauge["label"] == "Near Weir" and gauge["km"] == pytest.approx(2.9, abs=0.2)
     assert len(hours) == 48 and hours[FIRST + HOUR] == pytest.approx(0.8)
     sent = json.dumps(agency.asked)
     assert '"lat": "51.4", "long": "-0.3"' in sent and "51.43" not in sent and "0.27" not in sent
+
+
+def test_the_hours_around_midnight_are_asked_for_too(agency):
+    agency.csv = {"Near Weir": ea_csv(FIRST - HOUR, [0.2] * 4 * 26)}
+    first, last = FIRST, FIRST + 24 * HOUR            # both end at midnight
+    hours = leaf_compare.official_hours(MEASURE.format("Near Weir"), first, last)
+    assert (min(hours), max(hours), len(hours)) == (first, last, 25)
 
 
 def test_hours_the_agency_doubts_or_lacks_are_left_out(agency):
@@ -131,6 +143,26 @@ def test_totals_ratio_and_hours_only_one_saw():
     assert result["implied_mm_per_tip"] == pytest.approx(0.24)
     assert (result["both"], result["only_leaf"], result["only_official"]) == (2, 1, 1)
     assert not result["enough"]
+
+
+def test_days_are_utc_days_and_an_hour_ending_at_midnight_is_the_day_before():
+    leaf = {FIRST: 1, FIRST + HOUR: 2, FIRST + 24 * HOUR: 3}
+    result = leaf_compare.compare(leaf, dict.fromkeys(leaf, 1.0), 0.5)
+    assert {str(day): (d["hours"], d["leaf_mm"], d["official_mm"])
+            for day, d in result["days"].items()} == {
+        "2027-01-17": (1, 0.5, 1.0), "2027-01-18": (2, 2.5, 2.0)}
+    assert result["day_ratios"] == [0.5, 1.25] and result["leaf_mm"] == 3.0
+
+
+def test_the_interval_is_the_one_an_independent_calculation_gives():
+    dice = np.random.default_rng(1)
+    official = dice.uniform(1, 12, 30)
+    leaf = official * dice.uniform(0.6, 1.3, 30)
+    days = [{"leaf_mm": a, "official_mm": b} for a, b in zip(leaf, official)]
+    pick = dice.integers(0, 30, (20_000, 30))
+    expected = np.percentile(leaf[pick].sum(1) / official[pick].sum(1), [2.5, 97.5])
+    assert leaf_compare.interval(days) == pytest.approx(expected, abs=0.015)
+    assert leaf_compare.interval(days[:1]) is None
 
 
 def test_only_hours_that_both_have_are_compared():
@@ -243,6 +275,24 @@ def test_the_public_report_holds_no_date_and_no_amount_of_the_official_gauge(pub
     assert facts["leaf_rain_about_mm"] % 10 == facts["about_days_compared"] % 10 == 0
     for amount in (result["official_mm"], result["leaf_mm"]):
         assert f"{amount:.1f}" not in text and f" {amount:.0f} mm" not in text
+
+
+def test_every_published_number_is_right():
+    hours = [{"end": FIRST + (i + 1) * HOUR} for i in range(24 * 44)]
+    facts = leaf_compare.public_facts({
+        "hours": hours, "leaf_mm": 126.3, "mm_per_tip": 0.2794, "ratio": 0.934,
+        "ratio_95": (0.881, 1.017), "both": 60, "only_leaf": 15, "only_official": 25})
+    rule = facts.pop("enough_rain_rule")
+    assert facts == {
+        "months": "January 2027 to March 2027", "about_days_compared": 40,
+        "leaf_rain_about_mm": 130, "mm_per_tip_in_use": 0.2794, "leaf_percent_of_official": 93,
+        "interval_95_percent": [88, 102], "rainy_hours_seen_by_both_percent": 60,
+        "rainy_hours_only_leaf_percent": 15, "rainy_hours_only_official_percent": 25}
+    assert "25 mm on 8 days with 1 mm" in rule
+    january = leaf_compare.public_facts({
+        "hours": hours[:24 * 14], "leaf_mm": 30.0, "mm_per_tip": 0.2794, "ratio": 1.0,
+        "ratio_95": (0.9, 1.1), "both": 0, "only_leaf": 0, "only_official": 0})
+    assert january["months"] == "January 2027"        # its last hour ends in February
 
 
 @pytest.mark.parametrize("label", ["Sheltered", "rainy day"])
