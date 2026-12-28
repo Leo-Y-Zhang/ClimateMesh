@@ -33,9 +33,11 @@ with no cloud subscription.
   from a clean clone with a single command.
 
 **Measured results** *(from this repo's deterministic simulation/demo pipeline —
-not field measurements; no physical sensor has been validated yet)*:
+not field measurements; the leaf node's
+[first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
+physical sensor here)*:
 
-- **921/921 automated tests pass** on Python 3.11 (Linux, 25 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **922/922 automated tests pass** on Python 3.11 (Linux, 28 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -167,17 +169,25 @@ adds it when one is configured), checks every answer strictly, and lets it stand
 in for one node. That node's water level is the larger of the leaf's rain,
 through the same proxy the recorded-event replay uses, and its measured depth on
 the site's own scale. It is labelled Physical Sensor only while a fresh, valid
-answer is behind it. Written and tested in software before the parts arrived,
-with stand-ins for the Pico; not yet run on the real parts. Wiring, flashing,
-calibration and a ruler check: [docs/leaf_node.md](docs/leaf_node.md); the
-3-minute judging demo: [docs/leaf_node_demo.md](docs/leaf_node_demo.md).
+answer is behind it. Wiring, flashing, calibration and a ruler check:
+[docs/leaf_node.md](docs/leaf_node.md); the 3-minute judging demo:
+[docs/leaf_node_demo.md](docs/leaf_node_demo.md).
+
+**First real readings, 28 December 2026.** The software was written and tested with
+stand-ins before the parts arrived; then the firmware ran on a real Pico 2 W without
+a change. In a small box of still water, at 0, 0.9 and 1.9 cm on a ruler, the node's
+means of 8 readings were 0.00, 0.76 and 1.80 cm. One series was disturbed while the
+water settled (1.1 to 7.4 cm at a depth of 1.9 cm) and was measured again. This is a
+small indoor bench check, not an accuracy for a flood: nothing deeper, no moving water
+and no rain has been measured, and the node is not in its box yet. All readings and
+limits: [evidence/leaf-depth/2026-12-28](evidence/leaf-depth/2026-12-28/README.md).
 
 ---
 
 ## Quick start (any computer)
 
 **Prerequisites:** Python **3.11, 3.12 or 3.13** and `git`. The recorded-event
-replay was verified on Python 3.11.2; the current 921-test suite passes on Python 3.11.
+replay was verified on Python 3.11.2; the current 922-test suite passes on Python 3.11.
 CI runs 3.11 (what Raspberry Pi OS Bookworm
 ships) and 3.13 (what the Trixie-based release ships) on x86-64, plus 3.11 on
 a 64-bit Arm runner that installs prebuilt wheels only. Nothing else is needed
@@ -207,7 +217,7 @@ pytest
 step. One command runs everything a reviewer needs:
 
 ```bash
-python scripts/judge_validate.py   # smoke test + all 921 tests + 2 demo cycles + export
+python scripts/judge_validate.py   # smoke test + all 922 tests + 2 demo cycles + export
 python scripts/evaluate.py         # detection and false-alarm rates vs a thresholds-only baseline
 ```
 
@@ -797,7 +807,7 @@ action playbooks**, **mesh correlation**, a **local digital twin**, and
 ```bash
 python scripts/judge_validate.py     # one command: smoke + pytest + demos + export
 python scripts/demo_tour.py          # one command: all 5 scenarios, deterministic
-pytest                               # the full unit-test suite (921 tests)
+pytest                               # the full unit-test suite (922 tests)
 python scripts/smoke_test.py
 python scripts/run_validation.py --mode demo --scenario flood
 python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION

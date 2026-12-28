@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 import run
+from scripts import leaf_depth_check
 from scripts.leaf_wiring_diagram import gp_pins, physical
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = (ROOT / "docs" / "leaf_node.md").read_text(encoding="utf-8")
 DEMO = (ROOT / "docs" / "leaf_node_demo.md").read_text(encoding="utf-8")
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+FIRST_READINGS = ROOT / "evidence" / "leaf-depth" / "2026-12-28"
 
 
 def wiring_table() -> dict[str, tuple[int, str]]:
@@ -47,6 +51,28 @@ def test_the_ruler_check_is_described_and_cited():
     assert "£315 to £607" in GUIDE and "about $200" in GUIDE and "9 May 2024" in GUIDE
 
 
+def test_the_first_readings_are_told_as_recorded():
+    recorded = (FIRST_READINGS / "depth_check.json").read_text(encoding="utf-8")
+    report = json.loads(recorded)
+    rows, overall = leaf_depth_check.summarise(report["levels"])
+    assert [level["n"] for level in report["levels"]] == [row["n"] for row in rows] == [8, 8, 8]
+    table = (FIRST_READINGS / "depth_check.md").read_text(encoding="utf-8")
+    assert table.startswith(leaf_depth_check.markdown(report, rows, overall))
+    disturbed = report["left_out"][0]
+    assert len(disturbed["readings_cm"]) == 8 and disturbed["reference_cm"] == 1.9
+    spread = f"{min(disturbed['readings_cm'])} to {max(disturbed['readings_cm'])} cm"
+    note = (FIRST_READINGS / "README.md").read_text(encoding="utf-8")
+    means = "{:.2f}, {:.2f} and {:.2f} cm".format(*(row["mean_cm"] for row in rows))
+    depths = "{:g}, {:g} and {:g} cm".format(*(row["reference_cm"] for row in rows))
+    for text in (GUIDE, README, note, table):       # never the result without its disturbed series
+        assert spread in " ".join(text.split())
+    for text in (GUIDE, README, note):
+        words = " ".join(text.split())
+        assert means in words and depths in words and "not an accuracy for a flood" in words
+    for text in (recorded, table, note):            # nothing of the network it was read on
+        assert not re.search(r"\b(10|172|192)\.\d+\.\d+\.\d+\b|http://", text)
+
+
 def test_every_command_the_guides_give_exists():
     modes = run.build_parser()._option_string_actions["--mode"].choices
     for text in (GUIDE, DEMO):
@@ -57,5 +83,4 @@ def test_every_command_the_guides_give_exists():
 
 
 def test_the_readme_links_both_guides():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "](docs/leaf_node.md)" in readme and "](docs/leaf_node_demo.md)" in readme
+    assert "](docs/leaf_node.md)" in README and "](docs/leaf_node_demo.md)" in README

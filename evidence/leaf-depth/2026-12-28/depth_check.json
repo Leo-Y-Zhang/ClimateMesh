@@ -1,0 +1,110 @@
+{
+  "method": "Water depths set with a ruler in a straight-sided tub, still water only. Error = mean sensor depth minus ruler depth. Modelled on the static tests in Bond et al. (2026), Creating a digital smart flood warning system for surface water flooding in West Yorkshire: Laboratory Report, V1.0, University of Leeds (iCASP). A bench check of this leaf, not a certified calibration.",
+  "created_utc": "2026-12-28T13:42:00+00:00",
+  "address": "address left out",
+  "board": "Raspberry Pi Pico 2 W with RP2350",
+  "boot_id": "",
+  "dry_distance_cm": 31.4,
+  "readings_per_level": 8,
+  "left_out": [
+    {
+      "planned_cm": 2.0,
+      "reference_cm": 1.9,
+      "readings_cm": [
+        1.1,
+        7.4,
+        6.5,
+        6.5,
+        6.5,
+        5.6,
+        3.0,
+        5.6
+      ],
+      "reason": "first series at this depth, disturbed while the water settled; measured again about a minute later"
+    }
+  ],
+  "levels": [
+    {
+      "planned_cm": 0.0,
+      "reference_cm": 0.0,
+      "readings_cm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "seqs": [],
+      "failed_attempts": 0,
+      "n": 8,
+      "mean_cm": 0.0,
+      "mean_error_cm": 0.0,
+      "sd_cm": 0.0,
+      "error_min_cm": 0.0,
+      "error_max_cm": 0.0
+    },
+    {
+      "planned_cm": 1.0,
+      "reference_cm": 0.9,
+      "readings_cm": [
+        0.5,
+        1.6,
+        1.0,
+        0.5,
+        0.5,
+        1.0,
+        0.5,
+        0.5
+      ],
+      "seqs": [],
+      "failed_attempts": 0,
+      "n": 8,
+      "mean_cm": 0.7625,
+      "mean_error_cm": -0.1375,
+      "sd_cm": 0.40686080455816126,
+      "error_min_cm": -0.4,
+      "error_max_cm": 0.7000000000000001
+    },
+    {
+      "planned_cm": 2.0,
+      "reference_cm": 1.9,
+      "readings_cm": [
+        1.8,
+        1.8,
+        1.8,
+        1.8,
+        1.8,
+        1.8,
+        1.8,
+        1.8
+      ],
+      "seqs": [
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134
+      ],
+      "failed_attempts": 0,
+      "n": 8,
+      "mean_cm": 1.8,
+      "mean_error_cm": -0.09999999999999987,
+      "sd_cm": 0.0,
+      "error_min_cm": -0.09999999999999987,
+      "error_max_cm": -0.09999999999999987
+    }
+  ],
+  "all_levels": {
+    "n": 24,
+    "mean_error_cm": -0.07916666666666662,
+    "sd_error_cm": 0.23215281074376828,
+    "error_min_cm": -0.4,
+    "error_max_cm": 0.7000000000000001
+  }
+}
