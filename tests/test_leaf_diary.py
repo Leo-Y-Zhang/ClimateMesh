@@ -119,6 +119,28 @@ def test_no_value_can_break_the_width_of_a_line(tmp_path):
     assert second.startswith("     2,")
 
 
+def test_far_ground_is_written_and_what_does_not_fit_is_left_empty(tmp_path):
+    diary = open_diary(tmp_path)
+    for distance, depth in ((399.9, 123.4), (400.0, 1000.0)):
+        span = Span()
+        span.add(distance, depth, "ok", 5, 5)
+        diary.add(None, 300, 0, span)
+    cells = [[c.strip() for c in line.split(",")[5:7]] for line in read_all(diary)[1]]
+    assert cells == [["399.9", "123.4"], ["400.0", ""]]
+
+
+def test_the_middle_and_the_commonest_of_many_measurements(tmp_path):
+    diary = open_diary(tmp_path)
+    diary.add(None, 300, 0, heard(90.0, 10.0, 41.0, 40.0, 42.0, 43.0, 11.0))
+    span = heard(None, None, None)
+    span.add(None, None, "too_close", 0, 5)
+    span.add(50.0, 0.0, "ok", 3, 5)
+    diary.add(None, 600, 0, span)
+    cells = [[c.strip() for c in line.split(",")[5:]] for line in read_all(diary)[1]]
+    assert cells[0][0] == "41.0"
+    assert cells[1] == ["50.0", "0.0", "3", "25", "eo"]       # one depth, but mostly no echo
+
+
 def test_a_span_stays_small_when_no_line_can_be_written():
     span = Span()
     for _ in range(5000):
@@ -164,6 +186,7 @@ def test_an_empty_file_left_by_a_cut_is_used(tmp_path):
     fill(open_diary(tmp_path), 2)
     (tmp_path / "diary_0a1b2c3d" / "000003.txt").write_bytes(b"")
     (tmp_path / "diary_0a1b2c3d" / "note.txt").write_bytes(b"not ours")
+    (tmp_path / "diary_0a1b2c3d" / "abcdef.txt").write_bytes(b"not ours")
     diary = open_diary(tmp_path)
     assert (diary.last, diary.boot) == (2, 2)
     fill(diary, 1)

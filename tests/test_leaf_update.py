@@ -144,8 +144,8 @@ def world(monkeypatch, tmp_path):
 
     monkeypatch.setattr(leaf_collect, "ask", ask)
     world.leaf.turn()
-    world.check = lambda: leaf_update.check("leaf", say=world.said.append, sleep=sleep,
-                                            clock=lambda: fakes.clock["ms"] / 1000)
+    world.check = lambda tips=0: leaf_update.check(
+        "leaf", tips, say=world.said.append, sleep=sleep, clock=lambda: fakes.clock["ms"] / 1000)
     return world
 
 
@@ -158,12 +158,25 @@ def test_a_healthy_leaf_passes_within_eleven_minutes(world):
     world.at = {20: lambda: tip(world), 150: lambda: tip(world), 395: lambda: tip(world)}
     assert world.check() == []
     assert world.fakes.clock["ms"] < 11 * 60_000
-    assert "2 new lines; distance 40.0 cm, depth 10.0 cm" in world.said[-1]
-    assert "3 tips" in world.said[-1]
+    said = " ".join(world.said)
+    assert "2 new lines; distance 40.0 cm, depth 10.0 cm, 3 tips" in said
+    assert "the counting of real tips was not checked" in said
 
 
-def test_no_tips_is_no_fault_but_is_said(world):
-    assert world.check() == [] and "no tip was seen" in world.said[-1]
+@pytest.mark.parametrize("made, asked, good", [(20, 20, True), (19, 20, False), (21, 20, False),
+                                               (0, 20, False)])
+def test_tips_made_by_hand_must_all_be_counted_and_no_more(world, made, asked, good):
+    tip(world)                                        # one from before does not count
+    world.leaf.turn()
+    world.at = {30 + 2 * i: lambda: tip(world) for i in range(made)}
+    wrong = world.check(asked)
+    said = " ".join(world.said)
+    assert (wrong == []) is good and "exactly 20 times" in said
+    if good:
+        assert "20 tips by hand, 20 counted by the leaf" in said
+        assert "was not checked" not in said
+    else:
+        assert f"asked for 20 tips and the leaf counted {made}" in wrong[0]
 
 
 def restart(world):

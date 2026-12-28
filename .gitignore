@@ -29,6 +29,11 @@ evidence/replay/*
 # Rain-gap study: protocol, derived tables, summary, report and figures
 # (raw downloads stay in the git-ignored out/rain-gap-cache/).
 !evidence/rain-gap/
+# Leaf node against a ruler: only the run that was checked by hand. The script's own report holds
+# the leaf's address on the network, so a new run stays out until somebody has looked at it.
+!evidence/leaf-depth/
+evidence/leaf-depth/*
+!evidence/leaf-depth/2026-12-28/
 
 # Field check: sensor readings, the site's location and downloads stay private
 # (anchored, so tests/fixtures/field_check/ is still committed)

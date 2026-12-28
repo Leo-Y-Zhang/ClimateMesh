@@ -13,8 +13,9 @@ as they are, and settings that config.py does not know have defaults in the code
 
 Then it asks the leaf over the Wi-Fi every ten seconds, for about ten minutes,
 until two new lines are in its diary. The last line says PASS, or what is wrong.
-Tip the bucket by hand a few times meanwhile to see the tips arrive.
-Needs only Python itself and mpremote.
+With --tips 20, tip the bucket by hand exactly 20 times when it says so: the leaf
+must count 20, in its reading and in its diary. Without it nothing is said about
+the counting of real tips. Needs only Python itself and mpremote.
 """
 
 from __future__ import annotations
@@ -138,8 +139,12 @@ def newest(address: str, info: dict, count: int) -> list[dict]:
     return [row for row in rows if row]
 
 
-def check(address: str, say=print, clock=time.monotonic, sleep=time.sleep) -> list[str]:
-    """Watch the leaf until it has written two lines. Returns what is wrong (nothing: PASS)."""
+def check(address: str, tips: int = 0, say=print, clock=time.monotonic,
+          sleep=time.sleep) -> list[str]:
+    """Watch the leaf until it has written two lines. Returns what is wrong (nothing: PASS).
+
+    ``tips`` is how often somebody will tip the bucket by hand meanwhile.
+    """
     wrong, begin, first = [], clock(), None
     while first is None:
         try:
@@ -156,7 +161,10 @@ def check(address: str, say=print, clock=time.monotonic, sleep=time.sleep) -> li
     if first["diary"] is None:
         return [f"the leaf could not open its diary: {first.get('problem')}"]
     say(f"  the leaf answers; diary {first['diary']}, {first['last']} lines so far. Now two new "
-        "lines, at most eleven minutes: tip the bucket by hand if you like")
+        "lines, at most eleven minutes")
+    if tips:
+        say(f"  NOW tip the bucket by hand exactly {tips} times, a second or more apart, within "
+            "four minutes; then leave it alone")
     begin, asked, missed, blind, info, tips_before = clock(), 0, 0, 0, first, before["tips_total"]
     reading = before
     while info["last"] < first["last"] + 2 and clock() - begin < 690:
@@ -204,15 +212,20 @@ def check(address: str, say=print, clock=time.monotonic, sleep=time.sleep) -> li
     told = sum(row["tips"] for row in rows if row["boot"] == info["boot"])
     if len(rows) < 250 and not tips_before <= told <= info["tips_total"]:
         wrong.append(f"{info['tips_total']} tips were counted but {told} are in the diary")
+    counted = info["tips_total"] - first["tips_total"]
+    if tips and counted != tips:
+        wrong.append(f"you were asked for {tips} tips and the leaf counted {counted}: if you made "
+                     f"{tips}, look at the gauge's wires, or tip more slowly, and check again")
+    elif tips:
+        say(f"  {counted} tips by hand, {counted} counted by the leaf")
     if info["write_errors"]:
         wrong.append(f"{info['write_errors']} lines could not be written ({info['problem']})")
     last = new[-1] if new else {}
     say(f"  {written} new lines; distance {last.get('distance_cm') or '-'} cm, depth "
         f"{last.get('depth_cm') or '-'} cm, {told} tips since power-on, slowest line "
         f"{info['slowest_write_ms']} ms, Wi-Fi {reading['health']['wifi_rssi']} dBm")
-    if not told:
-        say("  no tip was seen: tip the bucket by hand, wait five minutes, and look again with "
-            "scripts/leaf_collect.py")
+    if not tips:
+        say("  the counting of real tips was not checked: --check-only --tips 20 does that")
     return wrong
 
 
@@ -224,6 +237,9 @@ def main(argv=None) -> int:
     parser.add_argument("--port", help="the Pico's serial port, such as COM9 (default: found by "
                                        "mpremote)")
     parser.add_argument("--check-only", action="store_true", help="copy nothing")
+    parser.add_argument("--tips", type=int, default=0, metavar="N",
+                        help="you will tip the bucket by hand N times when asked: they must be "
+                             "counted, all of them and no more")
     args = parser.parse_args(argv)
     address = (args.address or leaf_collect.load_settings(leaf_collect.FOLDER).get("address")
                or "climate-leaf.local")
@@ -236,7 +252,7 @@ def main(argv=None) -> int:
             print(f"NOT UPDATED: {problem}.")
             return 1
     print(f"Checking the leaf at {address}:")
-    wrong = check(address)
+    wrong = check(address, args.tips)
     for problem in wrong:
         print(f"WRONG: {problem}.")
     if not wrong:

@@ -2,9 +2,10 @@
 
 A step-by-step, tickable checklist for capturing competition evidence on the
 Raspberry Pi. **Label every screenshot with its data source** (simulation /
-demo / API / hardware) so judges always know what is real. To date, all evidence
-is produced with simulation or live-API data — physical sensors are not yet
-connected.
+demo / API / hardware) so judges always know what is real. Everything captured with
+the steps below is simulation, demo, recorded or live-API data. The only readings of
+a physical sensor in this repository are the leaf node's first bench check,
+[evidence/leaf-depth/2026-12-28](../evidence/leaf-depth/2026-12-28/README.md).
 
 > A reference set captured from this exact tree (dashboard tabs in demo /
 > flood, plus terminal output of every command below) lives in
@@ -16,7 +17,7 @@ connected.
 - [ ] `cd` into the repo and activate the Python environment.
 - [ ] Reset to a clean, deterministic state: `python scripts/reset_demo_db.py`
 - [ ] Run the test suite and screenshot the result: `pytest`
-      *(expect the full suite to pass — currently 921 tests; label the screenshot
+      *(expect the full suite to pass — currently 1101 tests; label the screenshot
       "Tests: NN passing" to match the count it prints)*.
 - [ ] Run the smoke test: `python scripts/smoke_test.py`
 
@@ -68,4 +69,4 @@ shot with the active data source.
       `simulation`, `demo`, `API`, or `hardware`.
 - [ ] Where the source is synthetic, note that the canonical reading carries
       `is_simulated = true` and a `quality_flag`.
-- [ ] Never caption any artefact as coming from a physical sensor.
+- [ ] Never caption any artefact of these steps as coming from a physical sensor.

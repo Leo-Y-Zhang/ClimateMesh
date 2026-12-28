@@ -152,6 +152,9 @@ def load_leaf_hw(monkeypatch):
     registers: dict = {}
     echoes: list[int] = []
 
+    # A real gc.collect() at every measurement takes long next to pandas and scikit-learn.
+    no_gc = types.ModuleType("gc")
+    no_gc.collect = lambda: None
     machine = types.ModuleType("machine")
     machine.Pin = FakePin
     machine.time_pulse_us = lambda pin, level, timeout: echoes.pop(0) if echoes else -2
@@ -175,7 +178,7 @@ def load_leaf_hw(monkeypatch):
     config = load_module("config", FIRMWARE / "config.example.py")
     config.WIFI_SSID = "test-network"
 
-    for name, module in (("machine", machine), ("network", network), ("ntptime", ntptime),
+    for name, module in (("gc", no_gc), ("machine", machine), ("network", network), ("ntptime", ntptime),
                          ("config", config), ("leaf_logic", logic), ("leaf_diary", diary)):
         monkeypatch.setitem(sys.modules, name, module)
     if not hasattr(os, "uname"):         # Windows

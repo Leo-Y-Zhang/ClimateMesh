@@ -2,8 +2,10 @@
 
 Climate Mesh is **sensor-ready, not sensor-dependent**. The full pipeline runs
 today on simulated and live-API data; physical sensors are a clean drop-in for
-the future. **No physical sensors are connected yet.** This document explains why
-adding them is straightforward and exactly what we will do when they arrive.
+the future. **No physical sensor feeds the mesh yet.** The first one, the
+[Pico 2 W leaf node](leaf_node.md), had its first bench check on 28 December 2026.
+This document is about the Vernier weather sensor: why adding it is straightforward
+and exactly what we will do when it arrives.
 
 ## The canonical-reading contract (why it's a drop-in)
 
