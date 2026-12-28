@@ -39,6 +39,10 @@ evidence/leaf-depth/*
 # (anchored, so tests/fixtures/field_check/ is still committed)
 /field_check/
 
+# Leaf diary: the leaf's address, its lines and where it stands stay private
+# (anchored, so firmware/leaf_node/leaf_diary.py is still committed)
+/leaf_diary/
+
 # Cached Open-Meteo historical archive training data (offline-friendly repeat runs)
 ai/_archive_cache.json
 

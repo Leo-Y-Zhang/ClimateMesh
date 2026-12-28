@@ -164,6 +164,10 @@ def test_london_day_turns_over_at_london_midnight():
     (b"GET / HTTP/1.1\r\n\r\n", 404),
     (b"GET /favicon.ico HTTP/1.1\r\n\r\n", 404),
     (b"POST /reading HTTP/1.1\r\n\r\n", 405),
+    (b"POST /log?from=1 HTTP/1.1\r\n\r\n", 405),
+    (b"GET /log?from=x HTTP/1.1\r\n\r\n", 400),
+    (b"GET /log/1 HTTP/1.1\r\n\r\n", 404),
+    (b"GET /config.py HTTP/1.1\r\n\r\n", 404),
     (b"\x16\x03\x01\x02\x00", 400),
     (b"", 400),
 ])
@@ -280,8 +284,8 @@ def test_the_logic_imports_nothing_but_json():
 
 def test_the_firmware_imports_only_micropython_modules():
     micropython = {"binascii", "gc", "json", "machine", "network", "ntptime", "os",
-                   "socket", "time", "config", "leaf_logic", "leaf_hw"}
-    for name in ("leaf_hw.py", "main.py"):
+                   "socket", "time", "config", "leaf_logic", "leaf_diary", "leaf_hw"}
+    for name in ("leaf_hw.py", "leaf_diary.py", "main.py"):
         assert _imports(FIRMWARE / name) <= micropython, name
 
 
@@ -360,12 +364,19 @@ def test_serve_answers_a_real_socket_then_hangs_up(hw):
 
 def test_joining_wifi_retries_and_says_why(hw, capsys):
     module, fakes = hw
-    FakeWLAN.joins_needed, FakeWLAN.first_status = 25, -3     # wrong password, then fixed
-    wlan = module.join_wifi()
-    assert wlan.isconnected()
-    assert ("config", {"pm": FakeWLAN.PM_NONE}) in wlan.calls
-    assert [c for c in wlan.calls if c[0] == "connect"] == [("connect", "test-network")] * 2
+    FakeWLAN.in_reach, FakeWLAN.first_status = False, -3      # wrong password
+    wifi = module.Wifi()
+    for second in range(60):
+        assert wifi.step(second * 1000) is False
+    assert ("config", {"pm": FakeWLAN.PM_NONE}) in wifi.wlan.calls
+    connects = [c for c in wifi.wlan.calls if c[0] == "connect"]
+    assert connects == [("connect", "test-network")] * 3      # at 0, 25 and 55 s
     assert "wrong password" in capsys.readouterr().out
+    assert 1 in FakePin.made["LED"].history                   # it blinks meanwhile
+    FakeWLAN.in_reach = True
+    assert wifi.step(61_000) is True
+    assert FakePin.made["LED"].level == 0
+    assert "Ready: http://192.168.1.50/reading" in capsys.readouterr().out
 
 
 def test_no_clock_server_is_not_fatal(hw):

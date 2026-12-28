@@ -37,7 +37,7 @@ not field measurements; the leaf node's
 [first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
 physical sensor here)*:
 
-- **922/922 automated tests pass** on Python 3.11 (Linux, 28 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **1151/1151 automated tests pass** on Python 3.11 (Linux, 28 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -182,12 +182,20 @@ This is a small indoor bench check, not an accuracy for a flood: nothing deeper,
 and no rain has been measured, and the node is not in its box yet. All readings and
 limits: [evidence/leaf-depth/2026-12-28](evidence/leaf-depth/2026-12-28/README.md).
 
+**Weeks alone.** The leaf keeps a diary on its own flash memory, a line every five
+minutes for up to 114 days, so it can stand outside with nobody asking. A computer
+fetches the lines later (`scripts/leaf_collect.py`) and compares the rain with the
+nearest official gauge (`scripts/leaf_compare.py`). This was tried under the real
+MicroPython on a simulated flash chip, with the power cut at every step of a write; it
+has not run on the real Pico yet, and there is no comparison yet. How to do it:
+[docs/leaf_node.md](docs/leaf_node.md), step 9.
+
 ---
 
 ## Quick start (any computer)
 
 **Prerequisites:** Python **3.11, 3.12 or 3.13** and `git`. The recorded-event
-replay was verified on Python 3.11.2; the current 922-test suite passes on Python 3.11.
+replay was verified on Python 3.11.2; the current 1151-test suite passes on Python 3.11.
 CI runs 3.11 (what Raspberry Pi OS Bookworm
 ships) and 3.13 (what the Trixie-based release ships) on x86-64, plus 3.11 on
 a 64-bit Arm runner that installs prebuilt wheels only. Nothing else is needed
@@ -217,7 +225,7 @@ pytest
 step. One command runs everything a reviewer needs:
 
 ```bash
-python scripts/judge_validate.py   # smoke test + all 922 tests + 2 demo cycles + export
+python scripts/judge_validate.py   # smoke test + all 1151 tests + 2 demo cycles + export
 python scripts/evaluate.py         # detection and false-alarm rates vs a thresholds-only baseline
 ```
 
@@ -807,7 +815,7 @@ action playbooks**, **mesh correlation**, a **local digital twin**, and
 ```bash
 python scripts/judge_validate.py     # one command: smoke + pytest + demos + export
 python scripts/demo_tour.py          # one command: all 5 scenarios, deterministic
-pytest                               # the full unit-test suite (922 tests)
+pytest                               # the full unit-test suite (1151 tests)
 python scripts/smoke_test.py
 python scripts/run_validation.py --mode demo --scenario flood
 python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION

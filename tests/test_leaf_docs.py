@@ -7,8 +7,9 @@ import re
 from pathlib import Path
 
 import run
-from scripts import leaf_depth_check
+from scripts import leaf_compare, leaf_depth_check
 from scripts.leaf_wiring_diagram import gp_pins, physical
+from tests.leaf_fakes import diary
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = (ROOT / "docs" / "leaf_node.md").read_text(encoding="utf-8")
@@ -38,8 +39,8 @@ def test_the_guide_points_at_the_official_firmware_and_its_own_files():
     for url in ("https://micropython.org/download/RPI_PICO_W/",
                 "https://micropython.org/download/RPI_PICO2_W/"):
         assert url in GUIDE
-    assert "mpremote cp leaf_logic.py leaf_hw.py main.py config.py :" in GUIDE
-    for name in ("leaf_logic.py", "leaf_hw.py", "main.py", "config.example.py"):
+    assert "mpremote cp leaf_logic.py leaf_diary.py leaf_hw.py main.py config.py :" in GUIDE
+    for name in ("leaf_logic.py", "leaf_diary.py", "leaf_hw.py", "main.py", "config.example.py"):
         assert (ROOT / "firmware" / "leaf_node" / name).exists()
     assert "](leaf_node_wiring.svg)" in GUIDE and (ROOT / "docs" / "leaf_node_wiring.svg").exists()
 
@@ -49,6 +50,19 @@ def test_the_ruler_check_is_described_and_cited():
     assert "python scripts/leaf_depth_check.py" in GUIDE
     assert "Bond, S., Ogundipe, F., Naz, F., Brown, H. and Keevil, G. (2026)" in GUIDE
     assert "£315 to £607" in GUIDE and "about $200" in GUIDE and "9 May 2024" in GUIDE
+
+
+def test_leaving_it_outside_is_told_as_it_is_programmed():
+    section = GUIDE.split("## 9. Leave it outside for weeks\n", 1)[1].split("\n## ", 1)[0]
+    words = " ".join(section.split())
+    assert diary.EVERY_S == 300 and "every five minutes" in words
+    lines_a_day = 86_400 // diary.EVERY_S
+    assert f"{diary.LINES_PER_FILE / lines_a_day:.1f} days" == "3.6 days" and "3.6 days" in words
+    for name in ("leaf_update.py", "leaf_collect.py", "leaf_compare.py"):
+        assert f"python scripts/{name}" in section
+    assert (f"{leaf_compare.ENOUGH_MM:g} mm" in words
+            and f"{leaf_compare.ENOUGH_DAYS} rainy days" in words)
+    assert "never copies" in words and "do not publish" in words.lower()
 
 
 def test_the_first_readings_are_told_as_recorded():

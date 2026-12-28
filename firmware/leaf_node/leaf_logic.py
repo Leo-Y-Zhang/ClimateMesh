@@ -245,7 +245,7 @@ class LeafNode:
                        and uptime_ms - self._closed_since >= 10000)
 
     def measure(self, echoes_us, uptime_ms, clock="unset", rssi=None):
-        """Make a new numbered snapshot from one round of pings."""
+        """Make a new numbered snapshot from one round of pings, and return it."""
         distance, status, good = filter_distance(echoes_us, self.min_cm, self.max_cm,
                                                  self.air_temp_c)
         self.seq += 1
@@ -273,6 +273,7 @@ class LeafNode:
                 "wifi_rssi": rssi,
             },
         }
+        return self._snapshot
 
     def payload(self, uptime_ms):
         """The latest snapshot plus how old it is, ready for json.dumps()."""
@@ -287,20 +288,49 @@ class LeafNode:
 _REASONS = {200: "OK", 400: "Bad Request", 404: "Not Found", 405: "Method Not Allowed"}
 
 
+def log_start(request):
+    """The line number GET /log asks for (0 if it names none); None for any other request.
+
+    Only "/log" and "/log?from=" with one to nine digits are understood, so
+    nothing a client sends is ever used as a file name.
+    """
+    parts = request.split(b"\r\n", 1)[0].split()
+    if len(parts) != 3 or parts[0] != b"GET" or not parts[2].startswith(b"HTTP/"):
+        return None
+    if parts[1] == b"/log":
+        return 0
+    if not parts[1].startswith(b"/log?from="):
+        return None
+    number = parts[1][10:]
+    if not 1 <= len(number) <= 9 or any(not 48 <= byte <= 57 for byte in number):
+        return None
+    return int(number.decode())
+
+
 def route(request):
-    """The HTTP status for a raw request: only GET /reading is served."""
+    """The HTTP status for a raw request that is not a good GET /log: 200 for GET /reading only."""
     parts = request.split(b"\r\n", 1)[0].split()
     if len(parts) != 3 or not parts[2].startswith(b"HTTP/"):
         return 400
-    if parts[1].split(b"?", 1)[0] != b"/reading":
+    path = parts[1].split(b"?", 1)[0]
+    if path != b"/reading" and path != b"/log":
         return 404
     if parts[0] != b"GET":
         return 405
-    return 200
+    return 200 if path == b"/reading" else 400        # log_start() found no line number in it
+
+
+def http_head(status, content_type, length):
+    """The first part of an HTTP answer, up to the empty line."""
+    return ("HTTP/1.0 %d %s\r\n"
+            "Content-Type: %s\r\n"
+            "Content-Length: %d\r\n"
+            "Cache-Control: no-store\r\n"
+            "Connection: close\r\n\r\n" % (status, _REASONS[status], content_type, length)).encode()
 
 
 def respond(request, make_payload):
-    """The whole HTTP response, as bytes, for a raw request.
+    """The whole HTTP response, as bytes, for any request that is not a good GET /log.
 
     ``make_payload`` is only called for GET /reading. Errors are small JSON
     objects too, so a browser shows what went wrong.
@@ -309,11 +339,6 @@ def respond(request, make_payload):
     if status == 200:
         body = json.dumps(make_payload())
     else:
-        body = json.dumps({"error": _REASONS[status], "try": "GET /reading"})
+        body = json.dumps({"error": _REASONS[status], "try": "GET /reading or GET /log?from=1"})
     body = body.encode()
-    head = ("HTTP/1.0 %d %s\r\n"
-            "Content-Type: application/json\r\n"
-            "Content-Length: %d\r\n"
-            "Cache-Control: no-store\r\n"
-            "Connection: close\r\n\r\n") % (status, _REASONS[status], len(body))
-    return head.encode() + body
+    return http_head(status, "application/json", len(body)) + body
