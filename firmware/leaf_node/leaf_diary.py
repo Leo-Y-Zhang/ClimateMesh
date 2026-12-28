@@ -13,15 +13,16 @@ What happens when things go wrong:
     is complete. So the last line is there whole or not at all. Half a line, if
     one is ever found, is never written behind: the next line starts a new file.
   * How much a power cut costs: at most the five minutes since the last line,
-    because every line is written at once. One line costs about one erase of one
-    4 KB block, spread over all free blocks: under a hundred erases a block in
-    three months, of the 100,000 the flash is made for. Gathering an hour in
-    memory would save wear that does not matter and could lose an hour of rain.
+    because every line is written at once. One line costs about one erase of a 4
+    KB block, spread over all free blocks: 50 erases a block in three months, 176
+    at most (tests/micropython/ninety_days.py), of the 100,000 the flash is made
+    for. Gathering an hour in memory would save wear that does not matter and
+    could lose an hour of rain.
   * The clock is not set (no Wi-Fi after a power cut). The line has no time, but
     it has the number of this start-up and the seconds since power-on, so its
     time can be worked out from any later line, or answer, of the same start-up.
   * The flash fills. The oldest file (1,024 lines, three and a half days) is
-    deleted when under 15% of the flash is free.
+    deleted when under 15% of the flash is free. A Pico 2 W keeps 114 days.
   * A line cannot be written. Its tips are added to the next line.
 """
 
