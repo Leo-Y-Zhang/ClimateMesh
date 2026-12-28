@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from datetime import datetime, timezone
@@ -112,7 +113,7 @@ def test_what_came_before_the_connection_broke_is_kept(node, run, rows, monkeypa
 
     def breaks(address, start):
         asked.append(start)
-        if len(asked) == 2:
+        if len(asked) == 3:
             raise leaf_collect.LeafAway("gone")
         return fetch(address, start)
 
@@ -174,6 +175,8 @@ def test_lines_overwritten_before_they_were_fetched_are_said(node, run, rows, mo
     node.diary._drop_oldest()
     code, said = run()
     assert "8 lines lost" in said and [row["line"] for row in rows()][11:13] == [12, 21]
+    (gap,) = leaf_collect.gaps(rows())
+    assert (gap["end"] - gap["start"]).total_seconds() == 8 * 300
 
 
 def test_a_first_visit_after_the_start_was_overwritten(node, run, monkeypatch):
@@ -255,6 +258,35 @@ def test_a_csv_that_another_program_changed_is_not_overwritten(node, run, tmp_pa
     before = path.read_bytes()
     code, said = run()
     assert code == 2 and "move it away" in said and path.read_bytes() == before
+
+
+def test_every_cell_of_a_line_lands_in_its_column():
+    raw = b"    12,1800000300,    3,     600,    7, 41.5,  8.5, 312, 650,es\n"
+    row = leaf_collect.parse(raw, "0a1b2c3d", 12)
+    assert row == {"diary": "0a1b2c3d", "line": 12, "time_utc": "2027-01-15T08:05:00Z",
+                   "time_from": "node", "boot": 3, "uptime_s": 600, "tips": 7,
+                   "distance_cm": "41.5", "depth_cm": "8.5", "pings_good": 312, "pings": 650,
+                   "distance_state": "no_echo", "rain_switch": "stuck_closed"}
+    assert leaf_collect.parse(raw, "0a1b2c3d", 13) is None
+
+
+@pytest.mark.parametrize("key, value", [
+    ("lines", -1), ("lines", True), ("boot", "1"), ("columns", "line,utc"), ("diary", "../../x"),
+    ("diary", 5), ("last", None)])
+def test_a_head_that_cannot_be_right_is_refused(node, run, tmp_path, key, value):
+    size, parts = node.diary.answer(0, {"uptime_s": 0})
+    head = {**json.loads(b"".join(parts)), key: value}
+    body = json.dumps(head).encode() + b"\n"
+    node.leaf.behaviours[0] = answer_raw(logic.http_head(200, "text/plain", len(body)) + body)
+    assert run()[0] == 2 and not (tmp_path / "private").exists()
+
+
+def test_many_gaps_are_told_shortly(node, run, rows):
+    for start in range(7):
+        node.start(at=MARK + start * 7200)
+        node.live(2)
+    code, said = run()
+    assert said.count("power off or restart") == 4 and "and 2 more" in said
 
 
 def test_the_address_is_remembered(node, tmp_path, run, capsys):

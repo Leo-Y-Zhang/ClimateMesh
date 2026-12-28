@@ -172,14 +172,14 @@ def fill_times(rows: list[dict], info: dict | None = None, now: float = 0.0) -> 
     known: dict = {}
     for row in rows:
         if row["time_from"] == "node":
-            known.setdefault((row["diary"], row["boot"]), []).append(row)
+            known.setdefault((row["diary"], row["boot"]), row)
     for row in rows:
         if row["time_from"] not in ("", "laptop"):
             continue
         run = (row["diary"], row["boot"])
         if run in known:
-            near = min(known[run], key=lambda other: abs(other["uptime_s"] - row["uptime_s"]))
-            seconds = when(near).timestamp() - near["uptime_s"] + row["uptime_s"]
+            first = known[run]
+            seconds = when(first).timestamp() - first["uptime_s"] + row["uptime_s"]
             row["time_utc"], row["time_from"] = iso(seconds), "run"
         elif not row["time_from"] and info and run == (info["diary"], info["boot"]):
             row["time_utc"] = iso(now - info["uptime_s"] + row["uptime_s"])
@@ -200,8 +200,9 @@ def gaps(rows: list[dict]) -> list[dict]:
         else:
             continue
         end = when(after)
-        if end and before["boot"] != after["boot"]:
-            end -= timedelta(seconds=after["uptime_s"])          # it counted from power-on
+        if end:                                      # it counted from power-on, or five minutes
+            restarted = before["boot"] != after["boot"]
+            end -= timedelta(seconds=after["uptime_s"] if restarted else 300)
         found.append({"start": when(before), "end": end, "why": why, "row": after})
     return found
 
@@ -225,10 +226,9 @@ def collect(rows: list[dict], address: str, now=None) -> tuple[dict, list[int], 
             if info is None:
                 raise
             return info, damaged, str(error)
-        if answer["diary"] != diary:                 # another diary than the last time
-            diary = answer["diary"]
-            if answer["from"] != last.get(diary, 0) + 1 and answer["first"] < answer["from"]:
-                continue                             # ask again, from the right line
+        if answer["diary"] != diary:                 # another diary than the last time:
+            diary = answer["diary"]                  # ask again, from the right line of it
+            continue
         info = answer
         if not lines:
             break
