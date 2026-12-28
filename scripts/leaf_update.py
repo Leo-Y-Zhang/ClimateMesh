@@ -244,7 +244,7 @@ def main(argv=None) -> int:
                                                  "minutes. config.py is never touched.")
     parser.add_argument("--address", help="the leaf's address (default: the one that "
                                           "scripts/leaf_collect.py knows, or climate-leaf.local)")
-    parser.add_argument("--port", help="the Pico's serial port, such as COM9 (default: found by "
+    parser.add_argument("--port", help="the Pico's serial port, such as COM3 (default: found by "
                                        "mpremote)")
     parser.add_argument("--check-only", action="store_true", help="copy nothing")
     parser.add_argument("--tips", type=int, default=0, metavar="N",

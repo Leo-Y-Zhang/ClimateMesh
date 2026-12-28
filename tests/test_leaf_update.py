@@ -27,7 +27,7 @@ class Pico:
 
     def run(self, command, **_):
         words = command[command.index("mpremote") + 1:]
-        assert words[:2] == ["connect", "COM9"]
+        assert words[:2] == ["connect", "COM3"]
         words = words[2:]
         self.commands.append(words)
         good, said = self.answer(words)
@@ -61,7 +61,7 @@ OLD = {"config.py": b"the operator's own", "leaf_logic.py": b"old", "leaf_hw.py"
 
 def install(pico):
     said = []
-    return leaf_update.install(leaf_update.Cable("COM9", run=pico.run), say=said.append), said
+    return leaf_update.install(leaf_update.Cable("COM3", run=pico.run), say=said.append), said
 
 
 def test_only_changed_files_are_copied_and_config_is_never_touched():
