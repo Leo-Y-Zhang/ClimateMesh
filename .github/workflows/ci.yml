@@ -80,6 +80,22 @@ jobs:
       - name: Benchmark (scripts/pi_benchmark.py)
         run: python scripts/pi_benchmark.py --with-tests
 
+  # The leaf node's firmware under the real MicroPython (the unix build of the
+  # version on the Pico), on a simulated flash chip: the power cut at every step
+  # of a write, and ninety days alone. The image is pinned by its digest.
+  micropython:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # micropython/unix:v1.29.0
+      IMAGE: micropython/unix@sha256:a176e29293235bc69829edd0e37be68ab77d18fc2b2817cd8cabed3ac564e8fb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Power cut at every step of a write
+        run: docker run --rm --network none -v "$PWD:/w:ro" -w /w/tests/micropython "$IMAGE" -X heapsize=64m power_cut.py
+      - name: Ninety days alone
+        run: docker run --rm --network none -v "$PWD:/w:ro" -w /w/tests/micropython "$IMAGE" -X heapsize=128m ninety_days.py
+
   # The gitleaks binary directly rather than gitleaks-action, and the whole
   # history rather than a diff. The action scans only the range
   # <before>^..<after> that a push touched, so a secret committed earlier and

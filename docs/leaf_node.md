@@ -146,12 +146,14 @@ Pico. These steps work on a laptop or on the Pi.
    a phone hotspot. Networks that also ask for a username, such as eduroam, do
    not work. Leave the other settings for now. `config.py` is git-ignored:
    never commit it, because it holds your password.
-4. Plug the Pico in normally (no BOOTSEL) and copy the four files to it. The
+4. Plug the Pico in normally (no BOOTSEL) and copy the five files to it. The
    colon means "onto the Pico":
    ```bash
-   mpremote cp leaf_logic.py leaf_hw.py main.py config.py :
+   mpremote cp leaf_logic.py leaf_diary.py leaf_hw.py main.py config.py :
    mpremote reset
    ```
+   For a leaf that already works, step 9 has one command that brings it up to date
+   and leaves its `config.py` alone.
 
 ## 5. First power-on: find the leaf's address
 
@@ -301,6 +303,89 @@ debris are not tested (the Leeds report found that readings scatter more when th
 water moves). Like that report, it is a bench check, not a certified
 calibration.
 
+## 9. Leave it outside for weeks
+
+The leaf can stand outside alone, for up to three months. It needs only its phone
+charger: no hub, no computer, and no Wi-Fi either once its clock has been set. It
+remembers by itself, in a **diary** on its own flash memory, and you fetch the
+lines when you are at home.
+
+**What is in the diary.** One line every five minutes: the time (UTC), the tips
+since the last line, the middle distance and depth of those five minutes, how many
+pings were good, how long the Pico has been on, and whether the rain switch was
+stuck.
+
+**What it does when things go wrong**
+
+| What happens | What you lose |
+|---|---|
+| The power fails, even in the middle of writing | At most the five minutes since the last line. The lines before are safe. |
+| The power comes back but the Wi-Fi does not | Nothing. The leaf counts and writes without Wi-Fi. Its lines have no time yet; they get it as soon as the clock is set again, or when you collect them. Only if the power fails a second time before that, nobody can tell their time, and they are marked so. |
+| Nobody collects for a very long time | A Pico 2 W keeps the last 114 days, a Pico W about a third of that. Then the oldest 3.6 days go first. |
+| The program hangs | The chip's own watchdog restarts it. |
+
+**Before you hang it up**
+
+1. With the Pico on the USB cable, bring its program up to date and let it be
+   watched for ten minutes. This copies only what changed and never copies, opens
+   or prints `config.py`, so your password and settings stay as they are:
+   ```bash
+   python -m pip install mpremote
+   python scripts/leaf_update.py --address 192.168.1.50
+   ```
+   Tip the bucket by hand a few times while it runs. The last line says `PASS`, or
+   what is wrong. Without the cable, `--check-only` does the ten minutes again.
+2. Pull the plug once, put it back, and collect (below). It must show one short gap.
+
+**Where to hang it**
+
+- **The rain gauge** needs open sky: not under a tree, a roof edge or a washing
+  line, and away from walls and fences by at least twice their height if the place
+  allows it. It must stand **level**, or the bucket tips too early or too late, and
+  firm, so that wind does not shake it. Look for leaves in the funnel every week or
+  two. In frost and snow it measures nothing useful.
+- **The depth sensor** looks straight down at hard ground, with nothing in its beam.
+- **The Pico** stays in its closed box, with the cables coming in from below.
+- **The charger stays dry**: indoors, with only the thin USB cable going outside.
+  Never put the charger or an extension lead in the rain.
+- The leaf must be in reach of your Wi-Fi. `wifi_rssi` in `http://<address>/reading`
+  should be better (closer to 0) than about -75.
+
+**Set the zero** when it hangs in its final place and the ground is dry: do "The dry
+baseline" in step 7 again, and set `AIR_TEMP_C` to the usual temperature of the
+season. The rain does not depend on it.
+
+**Collect** whenever your computer is at home. This fetches what is new, never twice:
+
+```bash
+python scripts/leaf_collect.py --address 192.168.1.50    # later without the address
+```
+
+It says in one line what came and where the gaps are, and adds the lines to
+`leaf_diary/diary.csv`. That folder is git-ignored and private. Close the file in
+your spreadsheet program first.
+
+**Compare its rain with an official gauge.** The Environment Agency publishes what its
+rain gauges measure every 15 minutes. Say once where the leaf stands:
+
+```bash
+python scripts/leaf_compare.py --lat <latitude> --lon <longitude>    # later without both
+```
+
+It takes the nearest official gauge and compares only the hours that both measured from
+end to end: the totals, the hours in which only one saw rain, and how much of the
+official rain the leaf caught. That is a check of the 0.2794 mm per tip, which is the
+maker's number. It gives a verdict only after 25 mm of rain on 8 rainy days (days with at
+least 1 mm) at the official gauge; before that it says that there is too little rain.
+Both numbers were fixed before the leaf had stood outside for a day. A difference can
+also come from the place, a wall close by for example, so do the jug test in step 7
+before you change `MM_PER_TIP`.
+
+**Two reports, one of them private.** `leaf_diary/compare/` has the dates, the amounts and
+the gauge's name. Do not publish it: the official numbers are public, so anybody could
+find the gauge from them, and with it your part of town. `evidence/leaf-rain/` gets a
+second report with neither place nor dates, for publication.
+
 ## Troubleshooting
 
 | Problem | What to try |
@@ -319,6 +404,8 @@ calibration.
 | Tips do not count | Use the two middle wires of the cable, and check the twists are tight. |
 | `rain_switch` is `stuck_closed` | The two rain-gauge wires are touching each other. |
 | It restarts every 10 seconds with `Leaf node stopped` | Read the message: it says what went wrong. Press Ctrl-C in mpremote to stop it while you fix it. |
+| `leaf_collect.py` says `keeps no diary yet` | The leaf runs an older program: `python scripts/leaf_update.py` (step 9). |
+| `leaf_collect.py` says `The leaf's clock is not set` | The Wi-Fi has no internet, or it blocks the time service (NTP). The lines get their time from your computer's clock. |
 | mpremote cannot find the Pico | Use a data cable; close any other program using the Pico (such as Thonny). On Linux, add yourself to the `dialout` group. |
 | The dashboard says no leaf has been polled | The engine is not running in `leaf`, `leaf-bench` or `auto` mode, or `leaf_node.address` is empty. |
 
@@ -346,6 +433,14 @@ calibration.
   against a stand-in leaf (fresh, stale, malformed, oversized, timed-out,
   wrong-type and replayed answers), the engine's verdicts in the demo story, the
   dashboard panel and the two scripts.
+- **The diary, checked on a simulated Pico:** the firmware under the real MicroPython
+  1.29.0 with its real file system, on a stand-in for the flash chip. The power was cut
+  at every step of a write in four ways, and 400 times in a row: no finished line was
+  lost or torn (`tests/micropython/power_cut.py`). Ninety days with twelve power cuts:
+  25,761 lines, none missing, and the busiest block of the flash was erased 176 times of
+  the 100,000 it is made for (`tests/micropython/ninety_days.py`). Not yet on the real
+  Pico: a real power cut, the watchdog, weeks of running, and whether tips are counted
+  while the flash is written (`scripts/leaf_update.py` tries that one).
 - **Checked against the official documentation:** the MicroPython features used
   (`machine.Pin`, `machine.time_pulse_us`, `Pin.irq`, `network.WLAN`, `ntptime`,
   `socket`, `mpremote`), for MicroPython 1.29.
