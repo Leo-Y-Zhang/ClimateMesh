@@ -92,6 +92,10 @@ def unmount():
 
 # --- The rest of the Pico -------------------------------------------------------------
 
+class Restarted(Exception):
+    """The watchdog was not fed for 8 seconds."""
+
+
 class Pico:
     """The clock, the pins and the radio that leaf_hw.py sees."""
 
@@ -106,9 +110,15 @@ class Pico:
         self.internet = lambda ms: True
         self.distance_us = 2300
         self.powered = True
+        self.watch = False           # simulate the watchdog and its timer too (slow)
+        self.timer = None            # the timer's callback
+        self.fed = None              # when the watchdog was last fed; None: it is not running
 
     def spend(self, ms, hold=False):
         """Time passes. With ``hold`` the interrupts wait until the end, as during a flash write."""
+        while self.watch and ms > 1000:                  # the timer calls every second
+            self.spend(1000, hold)
+            ms -= 1000
         end = self.ms + int(ms)
         while self.next_tip < len(self.tips) and self.tips[self.next_tip] <= end:
             if not hold:
@@ -119,6 +129,12 @@ class Pico:
             if self.rain_handler and self.powered:
                 self.rain_handler(None)
         self.ms = end
+        if self.watch and self.fed is not None:
+            if self.ms - self.fed > 8000:
+                self.fed = self.timer = None
+                raise Restarted
+            if self.timer and not hold:
+                self.timer(None)
 
     def ticks_ms(self):
         return (self.ms - self.boot_ms) & 0x3FFFFFFF
@@ -184,17 +200,22 @@ def install(pico, **settings):
         def ipconfig(self, what):
             return ("192.168.1.50", "255.255.255.0")
 
-    class Quiet:
-        """A timer and a watchdog that do nothing."""
+    class Timer:
         PERIODIC = 1
 
-        def __init__(self, **_):
-            pass
+        def __init__(self, mode, period, callback):
+            pico.timer = callback
 
         def deinit(self):
-            pass
+            pico.timer = None
 
-        feed = deinit
+    class Watchdog:
+        def __init__(self, timeout):
+            assert timeout == 8000
+            pico.fed = pico.ms
+
+        def feed(self):
+            pico.fed = pico.ms
 
     class Os:
         """MicroPython's os with the Pico's uname()."""
@@ -219,9 +240,10 @@ def install(pico, **settings):
         exec(file.read(), names)
     names.update(settings)
     stand_ins = {
-        "machine": Bag(Pin=Pin, Timer=Quiet, WDT=Quiet, mem32={}, time_pulse_us=pulse),
+        "machine": Bag(Pin=Pin, Timer=Timer, WDT=Watchdog, mem32={}, time_pulse_us=pulse),
         "network": Bag(WLAN=WLAN, STAT_WRONG_PASSWORD=-3, STAT_NO_AP_FOUND=-2,
-                       STAT_CONNECT_FAIL=-1),
+                       STAT_CONNECT_FAIL=-1, country=lambda code: None,
+                       hostname=lambda name: None),
         "ntptime": Bag(settime=settime),
         "time": Bag(ticks_ms=pico.ticks_ms, ticks_diff=pico.ticks_diff, sleep_us=lambda us: None,
                     sleep_ms=pico.spend, sleep=lambda s: pico.spend(s * 1000),

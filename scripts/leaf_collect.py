@@ -186,6 +186,18 @@ def fill_times(rows: list[dict], info: dict | None = None, now: float = 0.0) -> 
             row["time_from"] = "laptop"
 
 
+def seconds_covered(before: dict | None, row: dict) -> int:
+    """How far back a line reaches when it does not follow the one before it.
+
+    The first line of a start-up holds everything since power-on. After lost lines nobody knows
+    which one was the first, so a line then stands for its own five minutes and no more.
+    """
+    new_diary = before is None or before["diary"] != row["diary"]
+    first = (row["line"] == 1 if new_diary
+             else row["line"] == before["line"] + 1 and row["boot"] != before["boot"])
+    return row["uptime_s"] if first else min(300, row["uptime_s"])
+
+
 def gaps(rows: list[dict]) -> list[dict]:
     """Where the leaf counted nothing, or its lines are gone: from, to, why, and the row after."""
     found = []
@@ -200,9 +212,8 @@ def gaps(rows: list[dict]) -> list[dict]:
         else:
             continue
         end = when(after)
-        if end:                                      # it counted from power-on, or five minutes
-            restarted = before["boot"] != after["boot"]
-            end -= timedelta(seconds=after["uptime_s"] if restarted else 300)
+        if end:
+            end -= timedelta(seconds=seconds_covered(before, after))
         found.append({"start": when(before), "end": end, "why": why, "row": after})
     return found
 

@@ -146,6 +146,7 @@ def world(monkeypatch, tmp_path):
 
     monkeypatch.setattr(leaf_collect, "ask", ask)
     world.leaf.turn()
+    world.sleep = sleep
     world.check = lambda tips=0: leaf_update.check(
         "leaf", tips, say=world.said.append, sleep=sleep, clock=lambda: fakes.clock["ms"] / 1000)
     return world
@@ -162,7 +163,7 @@ def test_a_healthy_leaf_passes_within_eleven_minutes(world):
     assert world.fakes.clock["ms"] < 11 * 60_000
     said = " ".join(world.said)
     assert "2 new lines; distance 40.0 cm, depth 10.0 cm, 3 tips" in said
-    assert "the counting of real tips was not checked" in said
+    assert "the firmware's own count of real tips was not checked" in said
 
 
 @pytest.mark.parametrize("made, asked, good", [(20, 20, True), (19, 20, False), (21, 20, False),
@@ -282,3 +283,71 @@ def test_an_old_leaf_without_a_diary_is_said(world, monkeypatch):
     monkeypatch.setattr(leaf_collect, "ask", lambda *_, **__: (404, b"{}"))
     (problem,) = world.check()
     assert "keeps no diary yet" in problem
+
+
+# --- The second look, and the whole command ----------------------------------------------------
+
+class RunningCable:
+    """mpremote on the running leaf of ``world``: Ctrl-C, twenty seconds, then a restart."""
+
+    def __init__(self, world, watchdog_off=True, comes_back=True):
+        self.world, self.watchdog_off, self.comes_back = world, watchdog_off, comes_back
+        self.commands = []
+
+    def __call__(self, *words):
+        self.commands.append(words[0])
+        node = self.world.module.node
+        if words[0] == "exec":
+            compile(words[1], "stay_test", "exec")
+            assert "config" not in words[1]
+            self.world.fakes.clock["ms"] += 20_000
+            if self.watchdog_off:
+                return True, "STAYED"
+            node.boot_id = "11111111"
+            return False, "mpremote: the device disconnected"
+        assert words == ("reset",)
+        node.boot_id = "22222222"
+        self.world.away = not self.comes_back
+        return True, ""
+
+
+def look(world, cable):
+    return leaf_update.second_look(cable, "leaf", say=world.said.append, sleep=world.sleep,
+                                   clock=lambda: world.fakes.clock["ms"] / 1000)
+
+
+def test_the_second_look_sees_that_ctrl_c_stops_the_watchdog(world):
+    cable = RunningCable(world)
+    assert look(world, cable) == []
+    assert cable.commands == ["exec", "reset"] and "stays up" in world.said[-1]
+
+
+def test_the_second_look_sees_a_watchdog_that_goes_on(world):
+    cable = RunningCable(world, watchdog_off=False)
+    (problem,) = look(world, cable)
+    assert "Ctrl-C does not switch the watchdog off" in problem and cable.commands[-1] == "reset"
+
+
+def test_the_second_look_says_when_the_leaf_does_not_come_back(world):
+    (problem,) = look(world, RunningCable(world, comes_back=False))
+    assert "did not come back" in problem
+
+
+@pytest.mark.parametrize("words, wrong, looked, last", [
+    ([], [], True, "PASS"),
+    (["--tips", "0"], [], True, "PASS"),
+    (["--tips", "20"], [], True, "PASS"),
+    (["--check-only"], [], False, "PASS"),
+    ([], ["the clock is not set"], False, "WRONG: the clock is not set."),
+])
+def test_the_whole_command(monkeypatch, capsys, words, wrong, looked, last):
+    done = []
+    monkeypatch.setattr(leaf_update, "install", lambda cable: done.append("install"))
+    monkeypatch.setattr(leaf_update, "check",
+                        lambda address, tips: done.append(("check", tips)) or list(wrong))
+    monkeypatch.setattr(leaf_update, "second_look", lambda cable, address: done.append("look") or [])
+    code = leaf_update.main(["--address", "192.168.1.50", *words])
+    assert code == (1 if wrong else 0)
+    assert capsys.readouterr().out.splitlines()[-1] == last
+    assert ("look" in done) is looked and ("install" in done) is ("--check-only" not in words)
+    assert ("check", 20 if "20" in words else 0) in done

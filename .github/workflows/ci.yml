@@ -82,7 +82,8 @@ jobs:
 
   # The leaf node's firmware under the real MicroPython (the unix build of the
   # version on the Pico), on a simulated flash chip: the power cut at every step
-  # of a write, and ninety days alone. The image is pinned by its digest.
+  # of a write, a leaf that hangs, and ninety days alone. The image is pinned by
+  # its digest.
   micropython:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -93,6 +94,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Power cut at every step of a write
         run: docker run --rm --network none -v "$PWD:/w:ro" -w /w/tests/micropython "$IMAGE" -X heapsize=64m power_cut.py
+      - name: The watchdog leaves a working leaf alone and restarts one that hangs
+        run: docker run --rm --network none -v "$PWD:/w:ro" -w /w/tests/micropython "$IMAGE" -X heapsize=64m watchdog.py
       - name: Ninety days alone
         run: docker run --rm --network none -v "$PWD:/w:ro" -w /w/tests/micropython "$IMAGE" -X heapsize=128m ninety_days.py
 

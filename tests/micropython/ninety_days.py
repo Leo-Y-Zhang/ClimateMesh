@@ -138,6 +138,7 @@ assert 0 < timeless < 0.05 * len(rows), timeless
 growth = memory[399] - memory[199]
 assert growth < 4096, (growth, "bytes of memory lost in 200 turns")
 assert slowest < 1000, (slowest, "ms for one line")
+assert max(worn) < 500, (max(worn), "erases of one block: the guide says under 500")
 
 print("%d days, %d power cuts: %d lines, none missing, %d without a time"
       % (DAYS, len(cuts), len(rows), timeless))

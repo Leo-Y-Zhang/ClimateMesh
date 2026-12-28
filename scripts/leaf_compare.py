@@ -79,13 +79,12 @@ def leaf_hours(rows: list[dict]) -> tuple[dict, dict]:
         follows = (before is not None and before["diary"] == row["diary"]
                    and before["boot"] == row["boot"] and before["line"] + 1 == row["line"])
         start_known = leaf_collect.when(before) if follows else None
+        reach = leaf_collect.seconds_covered(before, row)
         before = row
         if end is None:
             unused["no_time"] += row["tips"]
             continue
-        # The first line of a start-up reaches back to power-on, one after lost lines five minutes.
-        first_line = 300 if row["uptime_s"] > LONGEST_LINE_S else row["uptime_s"]
-        start = start_known or end - timedelta(seconds=first_line)
+        start = start_known or end - timedelta(seconds=reach)
         if (end - start).total_seconds() > LONGEST_LINE_S and row["tips"]:
             unused["long_stretch"] += row["tips"]
             continue

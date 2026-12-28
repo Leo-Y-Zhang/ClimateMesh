@@ -13,9 +13,14 @@ as they are, and settings that config.py does not know have defaults in the code
 
 Then it asks the leaf over the Wi-Fi every ten seconds, for about ten minutes,
 until two new lines are in its diary. The last line says PASS, or what is wrong.
+With the cable it then takes a second look: it stops the program as mpremote does,
+sees that the Pico stays up (the watchdog must be off then, or it would cut off
+every later copy), and starts it again. The diary shows that as one short gap.
+
 With --tips 20, tip the bucket by hand exactly 20 times when it says so: the leaf
-must count 20, in its reading and in its diary. Without it nothing is said about
-the counting of real tips. Needs only Python itself and mpremote.
+must count 20, in its reading and in its diary. Without it the rest is checked all
+the same, and it says that the firmware's own count of real tips is not.
+Needs only Python itself and mpremote.
 """
 
 from __future__ import annotations
@@ -62,6 +67,15 @@ count = seen[0]
 pwm.deinit()
 os.remove('edge_test.tmp')
 print('EDGES', count, spent // 100, slowest)
+"""
+
+
+# Runs on the Pico after Ctrl-C: longer than the 8 seconds after which the watchdog would bite.
+STAY_TEST = """
+import time
+for _ in range(20):
+    time.sleep(1)
+print('STAYED')
 """
 
 
@@ -235,8 +249,37 @@ def check(address: str, tips: int = 0, say=print, clock=time.monotonic,
         f"{last.get('depth_cm') or '-'} cm, {told} tips since power-on, slowest line "
         f"{info['slowest_write_ms']} ms, Wi-Fi {reading['health']['wifi_rssi']} dBm")
     if not tips:
-        say("  the counting of real tips was not checked: --check-only --tips 20 does that")
+        say("  the firmware's own count of real tips was not checked (--tips 20 does that)")
     return wrong
+
+
+def second_look(cable, address: str, say=print, clock=time.monotonic,
+                sleep=time.sleep) -> list[str]:
+    """Stop the running program with Ctrl-C and see that the watchdog does not restart the Pico;
+    then start it again. Returns what is wrong."""
+    try:
+        before = read(address)["boot_id"]
+    except (LeafAway, NotADiary, ValueError) as error:
+        return [f"the leaf stopped answering before the second look ({error})"]
+    good, said = cable("exec", STAY_TEST)
+    stayed = good and "STAYED" in said
+    cable("reset")
+    begin = clock()
+    while clock() - begin < 180:
+        sleep(5)
+        try:
+            if read(address)["boot_id"] != before:
+                break
+        except (LeafAway, NotADiary, ValueError):
+            pass
+    else:
+        return ["the leaf did not come back within three minutes of its restart: pull its plug and "
+                "put it back"]
+    if not stayed:
+        return ["Ctrl-C does not switch the watchdog off on this board, so it restarts while files "
+                f"are copied; the leaf itself works. mpremote said: {said[-200:]}"]
+    say("  stopped by Ctrl-C the Pico stays up, so files can be copied; the leaf runs again")
+    return []
 
 
 def main(argv=None) -> int:
@@ -255,14 +298,17 @@ def main(argv=None) -> int:
                or "climate-leaf.local")
     if not leaf_collect.ADDRESS.fullmatch(address):
         parser.error("the address must be like 192.168.1.50 or climate-leaf.local")
-    if not args.check_only:
+    cable = None if args.check_only else Cable(args.port)
+    if cable:
         print("Updating the leaf over the cable:")
-        problem = install(Cable(args.port))
+        problem = install(cable)
         if problem:
             print(f"NOT UPDATED: {problem}.")
             return 1
     print(f"Checking the leaf at {address}:")
     wrong = check(address, args.tips)
+    if cable and not wrong:
+        wrong = second_look(cable, address)
     for problem in wrong:
         print(f"WRONG: {problem}.")
     if not wrong:

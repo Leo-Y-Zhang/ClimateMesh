@@ -55,6 +55,22 @@ def test_an_hour_with_a_power_cut_a_lost_line_or_a_stuck_switch_does_not_count()
     assert hours == {FIRST + HOUR: 12, FIRST + 5 * HOUR: 12}
 
 
+@pytest.mark.parametrize("lost, whole", [((), True), ((2,), False), ((3,), False), ((1,), False),
+                                         ((1, 2), False), ((24,), True)])
+def test_a_line_lost_soon_after_a_start_leaves_its_hour_open(lost, whole):
+    rows = [r for r in diary([1] * 24) if r["line"] not in lost]
+    assert (FIRST + HOUR in leaf_compare.leaf_hours(rows)[0]) is whole
+
+
+def test_lines_lost_across_a_restart_leave_their_hour_open():
+    rows = diary([1] * 36)
+    for r in rows[14:]:                               # a restart that itself took no time
+        r["boot"], r["uptime_s"] = 2, r["uptime_s"] - 14 * 300
+    assert FIRST + 2 * HOUR in leaf_compare.leaf_hours(rows)[0]
+    del rows[14]                                      # its first line is lost
+    assert FIRST + 2 * HOUR not in leaf_compare.leaf_hours(rows)[0]
+
+
 def test_tips_nobody_can_place_are_counted_apart():
     rows = diary([0] * 12 + [5] + [0] * 11 + [7] + [0] * 11)
     rows[12]["time_utc"] = ""

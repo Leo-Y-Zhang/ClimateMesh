@@ -179,6 +179,17 @@ def test_lines_overwritten_before_they_were_fetched_are_said(node, run, rows, mo
     assert (gap["end"] - gap["start"]).total_seconds() == 8 * 300
 
 
+def test_a_line_lost_just_after_a_restart_is_in_the_gap():
+    def row(line, boot, uptime, minute):
+        return {"diary": "0a1b2c3d", "line": line, "boot": boot, "uptime_s": uptime,
+                "time_utc": f"2027-01-15T08:{minute:02d}:00Z"}
+
+    (gap,) = leaf_collect.gaps([row(7, 1, 2100, 10), row(9, 2, 600, 40)])
+    assert (gap["start"].minute, gap["end"].minute, gap["why"]) == (10, 35, "1 line lost")
+    (gap,) = leaf_collect.gaps([row(7, 1, 2100, 10), row(8, 2, 600, 40)])
+    assert (gap["start"].minute, gap["end"].minute) == (10, 30)
+
+
 def test_a_first_visit_after_the_start_was_overwritten(node, run, monkeypatch):
     monkeypatch.setattr(diary_module, "LINES_PER_FILE", 10)
     node.start(at=MARK)

@@ -344,8 +344,10 @@ stuck.
    python scripts/leaf_update.py --address 192.168.1.50 --tips 20
    ```
    When it asks, tip the bucket by hand exactly 20 times: the leaf must count 20,
-   not 19 and not 21. The last line says `PASS`, or what is wrong. Without the
-   cable, `--check-only` does the ten minutes again.
+   not 19 and not 21. Without `--tips 20` everything else is checked, and it says
+   that the count is not. At the end it stops the program once and starts it again,
+   to see that a later copy will not be cut off. The last line says `PASS`, or what
+   is wrong. Without the cable, `--check-only` does the ten minutes again.
 2. Pull the plug once, put it back, and collect (below). It must show one short gap.
 
 **Where to hang it**
@@ -448,7 +450,7 @@ second report with neither place nor dates, for publication.
   1.29.0 with its real file system, on a stand-in for the flash chip. The power was cut
   at every step of a write in four ways, and 400 times in a row: no finished line was
   lost or torn (`tests/micropython/power_cut.py`). Ninety days with twelve power cuts:
-  25,761 lines, none missing, and the busiest block of the flash was erased under 200 times of
+  25,761 lines, none missing, and the busiest block of the flash was erased under 500 times of
   the 100,000 it is made for (`tests/micropython/ninety_days.py`). Not yet on the real
   Pico: a real power cut, the watchdog, weeks of running, and whether tips are counted
   while the flash is written (`scripts/leaf_update.py` tries that one).

@@ -147,7 +147,11 @@ class Wifi:
 
 
 def sync_clock():
-    """Set the clock to UTC from the internet. Returns True if that worked."""
+    """Set the clock to UTC from the internet. Returns True if that worked.
+
+    Without an answer this takes up to about 15 seconds (MicroPython asks two name
+    servers four times each), far less than the two minutes the watchdog allows.
+    """
     try:
         ntptime.settime()
         return True
@@ -169,11 +173,29 @@ def signal(wlan):
         return None
 
 
+def send(conn, head, parts=()):
+    """Send ``head`` and every part; give up on a client that needs over ten seconds for it all.
+
+    Not sendall(): its time limit starts again whenever the client takes a few bytes, so a slow
+    reader could hold the main loop until the watchdog restarts the leaf.
+    """
+    started = time.ticks_ms()
+    for some in ((head,), parts):
+        for part in some:
+            part = memoryview(part)
+            while len(part):
+                left = 10000 - time.ticks_diff(time.ticks_ms(), started)
+                if left <= 0:
+                    raise OSError("a slow client")
+                conn.settimeout(left / 1000)
+                part = part[conn.send(part):]
+
+
 def serve(conn, uptime_ms, log=None):
     """Answer one HTTP request, then hang up. The LED is lit while it does.
 
     ``log(start)`` gives the diary's lines as (size, parts). A client has three
-    seconds to ask, however slowly it sends.
+    seconds to ask and ten to take the answer, however slowly it does either.
     """
     led.on()
     started = time.ticks_ms()
@@ -188,17 +210,14 @@ def serve(conn, uptime_ms, log=None):
             if not chunk:
                 break
             request += chunk
-        conn.settimeout(2)
         start = log_start(request) if log else None
         if start is None:
-            conn.sendall(respond(request, lambda: node.payload(uptime_ms)))
+            send(conn, respond(request, lambda: node.payload(uptime_ms)))
         else:
             size, parts = log(start)
-            conn.sendall(http_head(200, "text/plain", size))
-            for part in parts:
-                conn.sendall(part)
+            send(conn, http_head(200, "text/plain", size), parts)
     except OSError:
-        pass                                          # the client went away
+        pass                                          # the client went away, or is too slow
     finally:
         conn.close()
         led.off()

@@ -261,6 +261,81 @@ def test_a_client_that_drips_its_question_is_dropped_after_three_seconds(leaf, h
     assert client.closed and fakes.clock["ms"] - before < 4500
 
 
+class SlowReader:
+    """Asks for the diary, then takes 16 bytes every 1.9 seconds: never quite a timeout.
+
+    sendall() starts the time limit again after every byte that is taken, as MicroPython's does.
+    """
+
+    def __init__(self, clock, request):
+        self.clock, self.request, self.room, self.taken, self.closed = clock, request, 6400, 0, False
+
+    def settimeout(self, seconds):
+        assert seconds > 0
+        self.limit = seconds
+
+    def recv(self, size):
+        data, self.request = self.request, b""
+        return data
+
+    def send(self, data):
+        if not self.room:
+            self.clock["ms"] += int(min(self.limit, 1.9) * 1000)
+            if self.limit < 1.9:
+                raise OSError("timed out")
+            self.room = 16
+        sent = min(self.room, len(data))
+        self.room -= sent
+        self.taken += sent
+        return sent
+
+    def sendall(self, data):
+        while data:
+            data = data[self.send(data):]
+
+    def close(self):
+        self.closed = True
+
+
+def test_a_client_that_reads_slowly_is_dropped_after_ten_seconds(leaf, hw):
+    module, fakes = hw
+    span = module.Span()
+    for _ in range(256):
+        assert leaf.diary.add(MARK, 300, 0, span)
+    turn_until(leaf, fakes, 5)
+    client = SlowReader(fakes.clock, b"GET /log?from=1 HTTP/1.0\r\n\r\n")
+    fakes.servers[-1].waiting.append(client)
+    before = fakes.clock["ms"]
+    leaf.turn()
+    assert client.closed and client.taken > 6400
+    assert fakes.clock["ms"] - before <= 11_000
+
+
+def test_slow_clients_one_after_another_cost_no_line_and_no_tip(leaf, hw):
+    module, fakes = hw
+    pin = FakePin.made[fakes.config.RAIN_PIN]
+    span, made, longest = module.Span(), 0, 0
+    for _ in range(256):
+        assert leaf.diary.add(MARK, 300, 0, span)
+    while fakes.clock["ms"] < 3_720_000:
+        if fakes.servers and not fakes.servers[-1].waiting:
+            fakes.servers[-1].waiting.append(
+                SlowReader(fakes.clock, b"GET /log?from=1 HTTP/1.0\r\n\r\n"))
+        before = fakes.clock["ms"]
+        leaf.turn()
+        longest = max(longest, fakes.clock["ms"] - before)
+        if fakes.clock["ms"] < 3_600_000 and fakes.clock["ms"] // 60_000 != before // 60_000:
+            pin.handler(pin)
+            made += 1
+    lines = lines_of(leaf)
+    start, tips = 0, 0
+    while part := b"".join(leaf.log(start)[1]).decode().splitlines()[1:]:
+        tips += sum(int(line.split(",")[4]) for line in part)
+        start = int(part[-1].split(",")[0]) + 1
+    assert start - 1 - 256 >= 12 and len(lines) == 256
+    assert (tips, made > 50) == (made, True) and longest < 15_000
+
+
 # --- The watchdog --------------------------------------------------------------------
 
 def test_the_watchdog_is_fed_only_while_the_loop_turns(hw):
@@ -279,6 +354,28 @@ def test_the_watchdog_is_fed_only_while_the_loop_turns(hw):
     fakes.clock["ms"] += 2000
     timer.callback(timer)
     assert dog.fed == 4
+
+
+def test_the_running_loop_keeps_the_watchdog_fed(hw, monkeypatch, tmp_path):
+    module, fakes = hw
+    leaf = module.Leaf(str(tmp_path) + "/")
+    turn, unfed = leaf.turn, []
+
+    def watched():
+        turn()
+        (timer,), (dog,) = FakeTimer.made, FakeWatchdog.made
+        before = dog.fed
+        timer.callback(timer)
+        if dog.fed == before:
+            unfed.append(fakes.clock["ms"])
+        if fakes.clock["ms"] > 600_000:
+            raise KeyboardInterrupt
+
+    leaf.turn = watched
+    monkeypatch.setattr(module, "Leaf", lambda: leaf)
+    with pytest.raises(KeyboardInterrupt):
+        module.run()
+    assert unfed == []
 
 
 @pytest.mark.parametrize("board, register", [
