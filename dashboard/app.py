@@ -44,7 +44,9 @@ from dashboard.badges import (
     source_label, sources_legend_html,
 )
 from dashboard.risk_map import BASEMAP, risk_map
-from dashboard.theme import ACCENT, band_html, configure_charts, dashboard_css
+from dashboard.theme import (
+    ACCENT, band_html, configure_charts, dashboard_css, lost_page_html,
+)
 from data.database import (
     DB_PATH, close, count_rows, get_alerts, get_latest_readings_per_node, get_latest_run_meta,
     get_node_history, get_risk_scores, init_db,
@@ -276,6 +278,10 @@ if not readings_df.empty:
 sources_present = sorted(readings_df["source"].unique()) if not readings_df.empty else []
 mode = run_meta.get("mode", "simulation")
 active_scenario = _active_scenario()
+
+# Everything was read, so from here on the page may say "all clear": for a short time only.
+st.markdown(lost_page_html(datetime.now().strftime("%H:%M:%S"), st.session_state["auto_refresh"]),
+            unsafe_allow_html=True)
 
 # --- Header + mode banner -------------------------------------------------
 st.title("Climate Mesh")

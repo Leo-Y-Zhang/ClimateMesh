@@ -259,7 +259,10 @@ def test_damage_has_many_names_and_one_way_out(problem, detector, monkeypatch):
     _only_the_way_out(_render(), Path(os.environ["CLIMATE_MESH_DB"]).name)
 
 
-@pytest.mark.parametrize("name", ["BUSY", "BUSY_SNAPSHOT", "LOCKED", "FULL", "CANTOPEN", "READONLY"])
+@pytest.mark.parametrize("name", [
+    "BUSY", "BUSY_SNAPSHOT", "LOCKED", "FULL", "CANTOPEN", "READONLY",
+    # What a full disk gives on a read, when the engine's own files are gone; and its neighbours.
+    "IOERR_SHMSIZE", "IOERR_SHMOPEN", "IOERR_SHMMAP", "IOERR_WRITE", "IOERR_FSYNC", "IOERR_LOCK"])
 def test_what_passes_by_itself_costs_no_reading(name):
     heading, words = database_trouble(_sqlite(getattr(sqlite3, "SQLITE_" + name), "x"), "mesh.db")
     assert "busy" in heading and "delete" not in words
@@ -330,6 +333,29 @@ def test_a_fault_in_the_drawing_does_not_freeze_an_all_clear(detector, monkeypat
     assert at.exception and at.success and told == [10]
     at.run()
     assert not at.exception and len(at.tabs) == 8 and told == [10, 10, 2]
+
+
+@pytest.mark.parametrize("auto_refresh", [True, False])
+def test_a_page_that_nobody_renews_covers_its_all_clear(auto_refresh, detector):
+    """The server was started again: no timer of an open page is answered any more.
+
+    Only the browser is left then, and all it has is what the last drawing gave it.
+    """
+    def cover(at):
+        first = at.main[1 if auto_refresh else 0]          # only a timer may stand before it
+        name, wait = re.search(r"animation: (lost-\d+) 1ms linear (\d+)s forwards", first.value).groups()
+        assert f"@keyframes {name} {{ to {{ visibility: visible; }} }}" in first.value
+        assert "visibility: hidden" in first.value and 10 < int(wait) <= 30
+        return name, first.value
+
+    _calm_mesh(detector)
+    at = _render(auto_refresh=auto_refresh)
+    assert at.success
+    name, words = cover(at)
+    assert ("inset: 0;" in words and "may be wrong now" in words) == auto_refresh
+    assert ("Auto-refresh is switched off" in words) != auto_refresh
+    at.run()
+    assert cover(at)[0] != name          # the same name would let the browser count on from the first
 
 
 def test_the_page_comes_back_by_itself_with_what_the_reader_chose(detector, monkeypatch):

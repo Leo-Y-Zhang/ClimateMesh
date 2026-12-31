@@ -182,7 +182,8 @@ def test_node_detail_opens_at_the_worst_place_and_then_stays_where_it_was_put():
 def test_the_first_line_says_that_nothing_was_measured():
     _seed("flood")
     at = _render()
-    assert at.markdown[0].value.startswith(
+    first = next(m.value for m in at.markdown if "lost-page" not in m.value)      # that one is hidden
+    assert first.startswith(
         "**All 20 readings are simulated. None of them was measured.**")
 
 

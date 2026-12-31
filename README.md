@@ -45,7 +45,7 @@ not field measurements; the leaf node's
 [first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
 physical sensor here)*:
 
-- **1286/1286 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **1294/1294 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -300,6 +300,10 @@ If a page says that the database cannot be read, a power cut or a worn card has
 damaged the file. Stop the engine, delete `data/climate_mesh.db` and start the
 engine again; the page comes back by itself. Only the stored readings are lost,
 and they are kept for half an hour anyway.
+
+A page that covers itself with "This page may be wrong now" has lost the
+dashboard for 30 seconds, for example because it was started again. Load the
+page again.
 
 ## Street display on the Pi
 
