@@ -64,7 +64,7 @@ def test_a_sensor_frozen_in_a_flood_keeps_its_level(leaf):
     for _ in range(48 * 60 + 5):
         reading = leaf.depth(12.0, 60)
     assert (reading["water_level"], reading["quality_flag"]) == (high, "stale")
-    assert "stays at a high level" in leaf.messages()[0]
+    assert leaf.messages()[0].endswith("stays at a high level until the sensor can measure again.")
 
 
 def test_a_flood_after_a_wrong_frozen_is_seen_with_the_second_depth(leaf):
@@ -184,6 +184,7 @@ def test_a_frozen_sensor_is_still_frozen_after_a_restart(leaf, tmp_path):
     lambda text: text.replace('"depth_cm": 12.0, "lowest', '"depth_cm": NaN, "lowest'),
     lambda text: text.replace('"depth_cm": 12.0, "lowest', '"depth_cm": "deep", "lowest'),
     lambda text: text.replace(NODE, "RIVER-LEA"),                   # the leaf stood elsewhere then
+    lambda text: text.replace('"still_s": ', f'"still_s": {10 ** 400}, "was": '),    # too long to count on
 ])
 def test_a_damaged_status_file_or_one_of_another_place_is_not_read_back(leaf, tmp_path, spoil):
     flood(leaf, 0, 12, 12, 12)

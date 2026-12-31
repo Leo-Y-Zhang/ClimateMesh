@@ -787,7 +787,7 @@ class LeafNodeAdapter(SensorAdapter):
             kept, rain = status["kept"], status["kept"]["rain"]
             depth, lowest, still = (_number(kept, key, 0, 1000, nullable=True)
                                     for key in ("depth_cm", "lowest_cm", "still_cm"))
-            still_s = _number(kept, "still_s", 0, math.inf)
+            still_s = _number(kept, "still_s", 0, 10**9)
             before, last = (_number(rain, key, 0, 10**6) for key in ("before", "last"))
             reached, depth_utc, day = kept["reached"], kept["depth_utc"], rain["day"]
         except (OSError, ValueError, KeyError, TypeError, RecursionError, LeafError):
