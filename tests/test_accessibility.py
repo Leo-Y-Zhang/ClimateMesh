@@ -8,14 +8,14 @@ import re
 from html.parser import HTMLParser
 from itertools import combinations
 
-import pandas as pd
 import pytest
 
 from backend.playbooks import PLAYBOOKS
 from config.nodes import NODES
 from dashboard import accessibility as a, badges
 from dashboard.formatting import node_name
-from dashboard.offline_map import BAND_COLOURS, BAND_SCALE, BANDS, offline_map
+from dashboard.offline_map import BAND_COLOURS
+from dashboard.risk_map import risk_map
 
 
 def _row(node_id="REGENTS-CANAL", score=86.9, level="CRITICAL", hazard="flood", **extra):
@@ -27,11 +27,6 @@ def test_palettes_keep_the_canonical_bands_and_standard_colours():
     assert a.PALETTES["standard"] is BAND_COLOURS
     for palette in a.PALETTES.values():
         assert palette.keys() == BAND_COLOURS.keys()
-        scale = a.band_scale(palette)
-        for i, (band, lo, hi, _) in enumerate(BANDS):
-            assert scale[2 * i:2 * i + 2] == [[lo / 100, palette[band]],
-                                             [hi / 100, palette[band]]]
-    assert a.band_scale(a.PALETTES["standard"]) == BAND_SCALE
 
 
 BACKGROUNDS = [colour for palette in a.PALETTES.values() for colour in palette.values()]
@@ -81,14 +76,14 @@ def test_deuteranopia_decodes_linear_rgb_before_applying_the_matrix():
     assert a.simulate_deuteranopia("#ffffff") == pytest.approx((1, 1, 1), abs=1e-6)
 
 
-def test_offline_map_accepts_the_selected_palette_without_changing_the_default():
-    frame = pd.DataFrame([{**n, "score": 86, "level": "CRITICAL", "source": "demo"}
-                          for n in NODES])
-    palette = a.PALETTES["colour-blind safe"]
-    for colours, expected in ((None, BAND_SCALE), (palette, a.band_scale(palette))):
-        fig = offline_map(frame, colours=colours)
-        markers = next(t for t in fig.data if t.mode == "markers+text")
-        assert [list(stop) for stop in markers.marker.colorscale] == expected
+def test_the_map_uses_the_selected_palette_and_the_standard_one_by_default():
+    rows = [{**n, "score": 86, "level": "CRITICAL", "source": "demo"} for n in NODES]
+    chosen, usual = a.PALETTES["colour-blind safe"], a.PALETTES["standard"]
+    for colours, shown, other in ((None, usual, chosen), (chosen, chosen, usual)):
+        picture = risk_map(rows, colours)
+        assert picture.count(f"fill:{shown['CRITICAL']}\"></circle>") == len(NODES)
+        assert all(shown[band] in picture for band in shown)          # the key
+        assert not any(other[band] in picture for band in ("SAFE", "WARNING"))
 
 
 # GSM 03.38's basic alphabet. Extended characters take two septets, so these

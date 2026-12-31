@@ -102,7 +102,7 @@ def _read_scenario(default: str) -> str:
                 scenario = control.get("scenario")
                 if isinstance(scenario, str) and scenario in SCENARIOS:
                     return scenario
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError):      # no JSON, no text at all, or no file to read
         pass
     return default
 

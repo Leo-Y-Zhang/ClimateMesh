@@ -10,16 +10,20 @@ knowing which tab to open.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
+from html import escape
 from pathlib import Path
 
 import pytest
 
 from backend.playbooks import PLAYBOOKS, playbook_for
 from backend.risk_engine import HAZARDS, compute_all
-from dashboard.formatting import age_phrase, corroboration_line, node_name
+from dashboard.formatting import (
+    age_phrase, corroboration_line, headline, mark_old, measured_line, node_name,
+)
 from data.database import (
-    get_latest_readings_per_node, get_risk_scores, insert_alert, insert_readings,
+    _get_conn, get_latest_readings_per_node, get_risk_scores, insert_alert, insert_readings,
     insert_risk_score, record_run_start,
 )
 from sensors.simulated_adapter import SimulatedAdapter
@@ -53,7 +57,6 @@ def _render():
 
     at = AppTest.from_file(str(APP), default_timeout=120)
     at.session_state["auto_refresh"] = False
-    at.session_state["offline_map"] = True
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     return at
@@ -107,8 +110,25 @@ def test_the_first_screen_says_what_to_do_about_the_worst_node():
 def test_a_quiet_network_says_so_instead_of_showing_nothing():
     _seed("normal")
     page = _page(_render())
-    assert "Nothing to act on" in page
+    assert "Nothing to act on" in page and "No place currently needs an alert" in page
     assert "Act now" not in page
+
+
+def test_a_network_with_places_missing_is_not_called_quiet():
+    """Two calm places out of twenty are no all-clear."""
+    _seed("normal")
+    conn = _get_conn()
+    conn.execute("DELETE FROM sensor_readings WHERE node_id NOT IN ('CAMDEN', 'ILFORD')")
+    conn.commit()
+    at = _render()
+    page = _page(at)
+    assert "Nothing to act on" not in page
+    assert any("No node with a good reading is at" in i.value for i in at.info)
+    assert "2/20 nodes" in page
+    # Neither the sentence that is read out nor the warning at the top forgets the other 18.
+    assert "Nothing needs action" not in page and "20 places are being watched" in page
+    assert "No good reading now from Thames Barrier" in page and "15 more places" in page
+    assert "No place currently needs an alert" not in page      # the preview of a message
 
 
 def test_an_uncorroborated_node_sends_the_reader_to_the_sensor_not_the_river():
@@ -136,20 +156,142 @@ def test_the_header_names_the_highest_risk_node_and_its_band():
     """The top of the page must answer "how bad is it, and where?"."""
     _seed("flood")
     at = _render()
-    worst = next((m for m in at.metric
-                  if str(m.label).startswith("Highest risk")), None)
-    assert worst is not None, [m.label for m in at.metric]
-    assert "/100" in worst.label
-    assert any(band in worst.label
-               for band in ("SAFE", "MODERATE", "WARNING", "CRITICAL")), worst.label
+    worst = next(m.value for m in at.markdown if "Act now: " in m.value)
+    assert "100/100" in worst and "CRITICAL" in worst
+    assert "Digital Twin (Demo)" in worst          # the message carries its own source
     # It must name a node that really is at the top score. Four nodes tie at
     # 100/100 in the flood frame, so pinning one of them would pin a tie-break,
-    # not the behaviour; what matters is that the header and the Act-now panel
-    # below it never name different nodes (see test_audit_regressions.py).
+    # not the behaviour; what matters is that the message and the ring on the
+    # map never name different nodes (see test_audit_regressions.py).
     top_score = max(r["score"] for r in get_risk_scores())
     named = {node_name(r["node_id"]) for r in get_risk_scores()
              if r["score"] == top_score}
-    assert worst.value in named, (worst.value, named)
+    assert any(f"flood risk at {escape(name)}</p>" in worst for name in named), (worst, named)
+
+
+def test_node_detail_opens_at_the_worst_place_and_then_stays_where_it_was_put():
+    _seed("flood")
+    at = _render()
+    box = next(s for s in at.selectbox if s.label == "Select node")
+    assert box.value == "REGENTS-CANAL"
+    at = box.set_value("ILFORD").run()
+    at = at.run()
+    assert next(s for s in at.selectbox if s.label == "Select node").value == "ILFORD"
+
+
+def test_the_first_line_says_that_nothing_was_measured():
+    _seed("flood")
+    at = _render()
+    first = next(m.value for m in at.markdown if "lost-page" not in m.value)      # that one is hidden
+    assert first.startswith(
+        "**All 20 readings are simulated. None of them was measured.**")
+
+
+@pytest.mark.parametrize("sources, line", [
+    ([], "No readings yet."),
+    (["demo"] * 3, "All 3 readings are simulated. None of them was measured."),
+    (["hardware"] + ["simulation"] * 19, "20 readings: 1 from a physical sensor, 19 simulated."),
+    (["api"] * 20, "20 readings: 20 from the live weather feed."),
+    (["hardware", "api", "archive", "demo", "typo"],
+     "5 readings: 1 from a physical sensor, 1 from the live weather feed, 1 recorded, "
+     "1 simulated, 1 of unknown origin."),
+])
+def test_measured_line_counts_the_rows_and_never_rounds_up(sources, line):
+    assert measured_line([{"source": s} for s in sources]) == line
+
+
+@pytest.mark.parametrize("quality, words", [("stale", "old data"), ("missing", "no good reading")])
+def test_a_sensor_that_went_quiet_is_not_counted_as_measuring(quality, words):
+    """The line says what is measured now; the value a silent sensor left behind is not."""
+    quiet = {"source": "hardware", "quality_flag": quality}
+    others = [{"source": "simulation", "quality_flag": "ok"}] * 18
+    assert measured_line([quiet, *others]) == (
+        f"19 readings: 1 from a physical sensor ({words}), 18 simulated.")
+    assert measured_line([quiet, {"source": "hardware", "quality_flag": "estimated"}, *others]) == (
+        f"20 readings: 1 from a physical sensor, 1 from a physical sensor ({words}), "
+        "18 simulated.")
+    assert measured_line([{"source": "api", "quality_flag": quality}] * 20) == (
+        f"20 readings: 20 from the live weather feed ({words}).")
+
+
+@pytest.mark.parametrize("scored", [0, 1, 19])
+def test_places_without_a_score_yet_are_no_all_clear(scored):
+    """The engine writes the scores one by one: for a moment some places have none."""
+    _seed("normal")
+    conn = _get_conn()
+    conn.execute("DELETE FROM alerts")
+    conn.execute("DELETE FROM risk_scores WHERE node_id NOT IN "
+                 "(SELECT node_id FROM risk_scores ORDER BY node_id LIMIT ?)", (scored,))
+    conn.commit()
+    at = _render()
+    page = _page(at)
+    assert not at.success and "Nothing to act on" not in page and "Nothing needs action" not in page
+    assert "within safe parameters" not in page and "within learned baseline" not in page
+    assert "nan" not in re.sub(r"<style.*?</style>", "", page, flags=re.S).lower().split()
+
+
+def _age(table: str, minutes: int, where: str = "1") -> None:
+    then = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    conn = _get_conn()
+    conn.execute(f"UPDATE {table} SET timestamp=? WHERE {where}", (then,))
+    conn.commit()
+
+
+@pytest.mark.parametrize("table", ["sensor_readings", "risk_scores"])
+def test_a_place_that_nobody_renews_is_not_calm_among_fresh_ones(table):
+    """Its last row says "ok" for ever; only its time tells that nothing came after it."""
+    _seed("normal")
+    _age(table, 10, "node_id = 'REGENTS-CANAL'")
+    at = _render()
+    page = _page(at)
+    assert not at.success and "Nothing needs action" not in page
+    assert "19/20 nodes with a good reading" in page
+    assert "No good reading now from Regent's Canal" in page
+    nodes = at.sidebar.dataframe[0].value.set_index("Node")["Band"]
+    assert nodes["Regent's Canal"] == "NO READING" and (nodes == "SAFE").sum() == 19
+
+
+@pytest.mark.parametrize("table", ["sensor_readings", "risk_scores"])
+def test_an_engine_that_stopped_leaves_no_all_clear_behind(table):
+    _seed("normal")
+    assert len(_render().success) == 3            # the same page, while the engine runs
+    _age(table, 3)
+    at = _render()
+    page = _page(at)
+    assert not at.success and "Nothing needs action" not in page
+    assert "No place currently needs an alert" not in page
+    assert "0/20 nodes with a good reading" in page
+    assert set(at.sidebar.dataframe[0].value["Band"]) == {"NO READING"}
+
+
+def test_a_high_place_that_nobody_renews_keeps_its_level():
+    _seed("flood")
+    _age("sensor_readings", 10)
+    act_now = next(m.value for m in _render().markdown if "Act now: " in m.value)
+    assert "CRITICAL (old data)" in act_now and "stale" in act_now
+
+
+@pytest.mark.parametrize("seconds, flag, now", [
+    (0, "ok", "ok"), (110, "ok", "ok"), (130, "ok", "stale"), (130, "estimated", "stale"),
+    (130, "missing", "missing"), (110, "stale", "stale"),
+    (-600, "ok", "stale"),                        # the clock was set back: its age is unknown
+    (None, "ok", "stale")])
+def test_a_reading_is_old_after_two_minutes_whatever_it_says(seconds, flag, now):
+    when = ("no time" if seconds is None else
+            (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat())
+    row = {"node_id": "CAMDEN", "quality_flag": flag, "timestamp": when}
+    fresh = dict(row, timestamp=datetime.now(timezone.utc).isoformat())
+    assert [r["quality_flag"] for r in mark_old([row], [])] == [now]
+    assert [r["quality_flag"] for r in mark_old([fresh], [row])] == [now]      # its score
+    assert row["quality_flag"] == flag            # the row that came in is not changed
+
+
+def test_every_alert_type_has_its_own_headline():
+    lines = {kind: headline(kind, "Camden") for kind in PLAYBOOKS}
+    assert len(set(lines.values())) == len(lines)
+    assert all(line.endswith("at Camden") for line in lines.values())
+    assert headline("sensor-check", "Camden") == "check the sensor at Camden"
+    assert headline(None, "Camden") == "high risk at Camden"
 
 
 # --- the reader can tell how old the data is ------------------------------

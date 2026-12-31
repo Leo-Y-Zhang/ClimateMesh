@@ -257,6 +257,41 @@ def test_theme_text_meets_aa(theme):
             assert contrast_ratio(ink, background) >= 4.5
 
 
+BUSY = sqlite3.OperationalError("database is locked")
+BUSY.sqlite_errorcode = sqlite3.SQLITE_BUSY       # SQLite's own number, as in the real error
+
+
+@pytest.mark.parametrize("problem, said, unsaid", [
+    (sqlite3.DatabaseError("database disk image is malformed"), "delete street.db", "**"),
+    (sqlite3.OperationalError("Could not decode to UTF-8 column 'level'"), "delete street.db", "**"),
+    (UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"), "delete street.db", "**"),
+    (sqlite3.OperationalError("disk I/O error"), "delete street.db", "**"),
+    (BUSY, "busy", "delete"),
+    (OSError("no such folder"), "cannot be opened", "delete")])
+def test_a_database_that_cannot_be_read_is_named_on_the_street_screen(
+        problem, said, unsaid, detector, monkeypatch, tmp_path):
+    """The kiosk has no dashboard beside it, so the way out must stand here too."""
+    from streamlit.testing.v1 import AppTest
+
+    insert_readings(SimulatedAdapter(demo=True).read_all("normal", tick=0.0))
+    for risk in compute_all(get_latest_readings_per_node(), detector):
+        insert_risk_score(risk)
+
+    def broken():
+        raise problem
+    monkeypatch.setattr("data.database.get_risk_scores", broken)
+    monkeypatch.setenv("CLIMATE_MESH_DB", str(tmp_path / "street.db"))
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard/street.py"),
+                           default_timeout=30)
+    at.session_state["auto_refresh"] = False
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    screen = at.markdown[-1].value
+    assert said in screen and unsaid not in screen
+    assert "SAFE" not in screen and "Nothing to do" not in screen
+    assert str(tmp_path) not in screen            # a path can hold somebody's name
+
+
 def test_score_history_query_is_windowed_and_node_specific(detector):
     from dashboard.street import get_score_history
 

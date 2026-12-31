@@ -78,8 +78,13 @@ def test_missing_control_file_uses_the_default(control_file):
     assert dashboard_app._active_scenario() == "normal"
 
 
-def test_malformed_control_file_uses_the_default(control_file):
-    control_file.write_text("{not json at all")
+@pytest.mark.parametrize("raw", [
+    pytest.param(b"{not json at all", id="no-json"),
+    pytest.param(b"", id="empty"),
+    pytest.param(bytes(512), id="zeros"),             # what a power cut leaves behind
+    pytest.param(b'{"scenario": "\xff\xfe', id="no-text")])
+def test_malformed_control_file_uses_the_default(control_file, raw):
+    control_file.write_bytes(raw)
     assert run._read_scenario("smog") == "smog"
     assert dashboard_app._active_scenario() == "normal"
 

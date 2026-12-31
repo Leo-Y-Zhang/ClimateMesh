@@ -9,6 +9,8 @@ same screen had just called broken.
 from __future__ import annotations
 
 import math
+import xml.etree.ElementTree as ET
+from html import escape
 from pathlib import Path
 
 import pytest
@@ -16,7 +18,7 @@ import pytest
 from backend.playbooks import playbook_for
 from backend.risk_engine import alert_type_for, compute_all
 from config.nodes import NODES_BY_ID, neighbours_of
-from dashboard.formatting import corroboration_line, score_text
+from dashboard.formatting import corroboration_line, node_name, score_text
 from data.database import (
     _get_conn, get_latest_readings_per_node, get_risk_scores, insert_readings,
     insert_risk_score,
@@ -32,7 +34,6 @@ def _render():
 
     at = AppTest.from_file(str(APP), default_timeout=120)
     at.session_state["auto_refresh"] = False
-    at.session_state["offline_map"] = True
     at.run()
     return at
 
@@ -182,11 +183,12 @@ def test_the_header_and_the_act_now_panel_never_name_different_nodes(detector):
     conn.commit()
     at = _render()
     assert not at.exception, [e.message for e in at.exception]
-    header = next(m for m in at.metric if str(m.label).startswith("Highest risk"))
-    named_in_panel = [m.value for m in at.tabs[0].markdown if "Act now" in m.value]
-    acting = " ".join(str(v) for v in named_in_panel)
-    if "Act now" in acting:
-        assert header.value in acting, (header.value, acting)
+    message = next(m.value for m in at.tabs[0].markdown if "Act now" in m.value)
+    picture = next(m.value for m in at.tabs[0].markdown if "mesh-map" in m.value)
+    ringed = [g.get("data-node") for g in ET.fromstring(picture).iter("g")
+              if any(c.get("class") == "ring" for c in g.findall("circle"))]
+    assert len(ringed) == 1 and ringed != [top]
+    assert escape(node_name(ringed[0])) in message, (ringed, message)
 
 
 # --- the AI claim a judge will attack first ------------------------------

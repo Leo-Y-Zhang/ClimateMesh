@@ -16,7 +16,7 @@ from backend.risk_engine import alert_type_for
 from dashboard.formatting import (
     UNREAD, name_list, node_name, score_text, without_a_reading,
 )
-from dashboard.offline_map import BAND_COLOURS, BANDS
+from dashboard.offline_map import BAND_COLOURS
 
 PALETTES: dict[str, dict[str, str]] = {
     "standard": BAND_COLOURS,
@@ -27,12 +27,6 @@ PALETTES: dict[str, dict[str, str]] = {
         "WARNING": "#D55E00", "CRITICAL": "#000000",
     },
 }
-
-
-def band_scale(colours: dict[str, str]) -> list:
-    """Keep the engine's hard band boundaries when changing map colours."""
-    return [stop for band, lo, hi, _ in BANDS
-            for stop in ([lo / 100, colours[band]], [hi / 100, colours[band]])]
 
 
 def _linear_rgb(hex_colour: str) -> tuple[float, float, float]:
@@ -98,8 +92,12 @@ def spoken_summary(rows: list[dict]) -> str:
     quiet = [_plain_text(name) for name in without_a_reading(rows)]
     if quiet:
         watched += f" There is no good reading now from {name_list(quiet)}. Check the sensor there."
+    unscored = [_plain_text(node_name(r["node_id"])) for r in rows
+                if r.get("quality_flag") not in UNREAD and r.get("level") not in BAND_COLOURS]
+    if unscored:
+        watched += f" There is no score yet for {name_list(unscored)}."
     if not acting:
-        return (f"No place with a good reading needs action now. {watched}" if quiet
+        return (f"No place with a good reading needs action now. {watched}" if quiet or unscored
                 else f"Nothing needs action now. {watched}")
     sentences = [watched]
     for row in acting[:3]:
