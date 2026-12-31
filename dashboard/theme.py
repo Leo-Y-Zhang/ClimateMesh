@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from html import escape
 
 import plotly.express as px
@@ -41,6 +42,40 @@ def band_html(band: str, colours: dict[str, str]) -> str:
     colour = colours.get(str(band).split(" (")[0], "#697580")     # "WARNING (old data)"
     return (f'<span class="risk-band"><span class="band-dot" aria-hidden="true" '
             f'style="background:{colour}"></span>{escape(str(band))}</span>')
+
+
+# The page is drawn every 2 seconds, on a slow Pi every few. One that is older than this is lost.
+LOST_AFTER_S = 30
+
+
+def lost_page_html(drawn_at: str, auto_refresh: bool) -> str:
+    """A cover for the page, which the browser shows unless the next drawing comes in time.
+
+    When the server was started again, or the connection was away for minutes, an
+    open page belongs to nobody: it is never drawn again, and nobody can tell it
+    so. Its "nothing to act on" would stand there through a flood. So every
+    drawing brings the cover along, hidden, and the next one replaces it. The
+    name of the animation is new each time, or the browser would count on from
+    the first. A reader who switched Auto-refresh off gets a line, not a cover.
+    """
+    name = f"lost-{time.time_ns()}"
+    place, words = (
+        ("inset: 0;", "This page may be wrong now.</strong> It is renewed every few seconds, but nothing "
+         f'has come since {drawn_at}. <a href="?" target="_self">Load the page again.</a> If '
+         "nothing comes then, the dashboard is not running.")
+        if auto_refresh else
+        ("inset: auto 0 0 0;", f"This page is from {drawn_at}.</strong> Auto-refresh is switched off, "
+         "so what has happened since is not shown."))
+    return f"""<style>
+        @keyframes {name} {{ to {{ visibility: visible; }} }}
+        [data-testid="stElementContainer"]:has(.lost-page) {{ position: absolute; }}
+        .lost-page {{ position: fixed; {place} z-index: 1000000; visibility: hidden;
+            animation: {name} 1ms linear {LOST_AFTER_S}s forwards !important;
+            display: flex; align-items: center; justify-content: center; padding: 1rem;
+            background: var(--panel, #f1f4f6); color: var(--ink, #263442);
+            border-top: 2px solid currentColor; font-size: 1.25rem; }}
+        .lost-page div {{ max-width: 34em; }}
+    </style><div class="lost-page" role="alert"><div><strong>{words}</div></div>"""
 
 
 def dashboard_css(large_text: bool = False) -> str:

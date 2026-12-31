@@ -151,6 +151,10 @@ def no_reading_line(rows: list[dict]) -> str:
 _PASSES = {sqlite3.SQLITE_PERM, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM,
            sqlite3.SQLITE_READONLY, sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN,
            sqlite3.SQLITE_PROTOCOL}
+# "Disk error" has many varieties. Only these say that the file itself could not be read back; the
+# others come from writing, locking or shared memory, which a full disk is enough for.
+_UNREADABLE = {sqlite3.SQLITE_IOERR, sqlite3.SQLITE_IOERR_READ, sqlite3.SQLITE_IOERR_SHORT_READ,
+               sqlite3.SQLITE_IOERR_CORRUPTFS, sqlite3.SQLITE_IOERR_DATA}
 
 
 def database_trouble(problem: Exception, name: str) -> tuple[str, str]:
@@ -162,8 +166,10 @@ def database_trouble(problem: Exception, name: str) -> tuple[str, str]:
     to delete anything for them.
     """
     # The last eight bits say which kind of error it is, the others only the variety.
-    if isinstance(problem, (sqlite3.Error, UnicodeError)) and (
-            getattr(problem, "sqlite_errorcode", 0) & 0xFF) not in _PASSES:
+    code = getattr(problem, "sqlite_errorcode", 0)
+    passes = code & 0xFF in _PASSES or (
+        code & 0xFF == sqlite3.SQLITE_IOERR and code not in _UNREADABLE)
+    if isinstance(problem, (sqlite3.Error, UnicodeError)) and not passes:
         return ("The database cannot be read.",
                 f"Stop the engine, delete `{name}` in the data folder and start the engine "
                 "again. Its stored readings are lost, nothing else.")
