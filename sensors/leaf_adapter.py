@@ -255,10 +255,11 @@ def fetch(host: str, port: int, timeout_s: float, limit: int = MAX_BODY_BYTES) -
 def _http_body(data: bytes, limit: int) -> bytes:
     head, separator, body = data.partition(b"\r\n\r\n")
     status = head.split(b"\r\n", 1)[0].split()
-    if not separator or len(status) < 2 or not status[0].startswith(b"HTTP/"):
+    if (not separator or len(status) < 2 or not status[0].startswith(b"HTTP/")
+            or not re.fullmatch(rb"[0-9]{3}", status[1])):
         raise LeafError("not an HTTP answer")
     if status[1] != b"200":
-        raise LeafError(f"HTTP {status[1].decode('ascii', 'replace')}")
+        raise LeafError(f"HTTP {status[1].decode('ascii')}")
     headers = {}
     for line in head.split(b"\r\n")[1:]:
         name, _, value = line.partition(b":")
