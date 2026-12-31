@@ -189,7 +189,7 @@ def load_config(path=None) -> tuple[LeafConfig | None, str]:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None, f"{path.name} not found"
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None, f"{path.name} is not valid JSON"
     section = raw.get("leaf_node") if isinstance(raw, dict) else None
     if not isinstance(section, dict):
@@ -255,10 +255,11 @@ def fetch(host: str, port: int, timeout_s: float, limit: int = MAX_BODY_BYTES) -
 def _http_body(data: bytes, limit: int) -> bytes:
     head, separator, body = data.partition(b"\r\n\r\n")
     status = head.split(b"\r\n", 1)[0].split()
-    if not separator or len(status) < 2 or not status[0].startswith(b"HTTP/"):
+    if (not separator or len(status) < 2 or not status[0].startswith(b"HTTP/")
+            or not re.fullmatch(rb"[0-9]{3}", status[1])):
         raise LeafError("not an HTTP answer")
     if status[1] != b"200":
-        raise LeafError(f"HTTP {status[1].decode('ascii', 'replace')}")
+        raise LeafError(f"HTTP {status[1].decode('ascii')}")
     headers = {}
     for line in head.split(b"\r\n")[1:]:
         name, _, value = line.partition(b":")
@@ -303,7 +304,7 @@ def _exact_fields(obj: dict, expected: set, prefix: str) -> None:
     if missing:
         raise LeafError(f"missing field {prefix}{missing[0]}")
     if extra:
-        raise LeafError(f"unexpected field {prefix}{extra[0]}")
+        raise LeafError(f"unexpected field {prefix + extra[0]!r}")
 
 
 def _whole(obj, key, low, high, prefix=""):

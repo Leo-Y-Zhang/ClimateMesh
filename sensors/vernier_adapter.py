@@ -99,7 +99,7 @@ def _configured_node(default: str) -> str:
                 # raise TypeError out of the membership test, not simply miss.
                 if isinstance(node, str) and node in NODES_BY_ID:
                     return node
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError, RecursionError):
         pass
     return default
 

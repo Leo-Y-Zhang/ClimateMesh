@@ -104,14 +104,24 @@ def test_a_damaged_status_never_breaks_the_tab(damage):
     panel = leaf_panel(status(**damage), NOW)
     assert panel["tone"] in ("success", "info", "warning")
     assert isinstance(panel["headline"], str) and panel["headline"]
+    damage = {**damage, "flood_depth_cm": 10 ** 400}      # a number that no float can hold
+    assert "could not be read" in leaf_panel(status(**damage), NOW)["headline"]
 
 
 @pytest.mark.parametrize("raw", ["{not json", "[]", "null", "5"])
 def test_an_unreadable_status_file_is_no_status(tmp_path, raw):
     path = tmp_path / "leaf_status.json"
     path.write_text(raw)
-    assert read_status(path) is None
+    assert read_status(path) == {}
+    assert "could not be read" in leaf_panel(read_status(path), NOW)["headline"]
     assert read_status(tmp_path / "absent.json") is None
+    path.write_text(json.dumps(status()))
+    assert read_status(path) == status()
+    # What the page itself uses, outside the panel: a place on the map, and text to print.
+    for damage in ({"node_id": []}, {"node_id": {}}, {"node_id": None}, {"address": 10 ** 400}, {"address": [1, 2]},
+                   {"address": "\ud800"}, {"last_error": "\ud800"}, {"reading": {"board": "\ud800"}}):
+        path.write_text(json.dumps(status(**damage)))
+        assert read_status(path) == {}, damage
 
 
 # --- The page itself -----------------------------------------------------------

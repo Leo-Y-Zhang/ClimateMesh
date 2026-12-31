@@ -26,6 +26,7 @@ from dashboard.leaf_panel import leaf_panel, read_status
 from dashboard.street_helpers import no_reading_words
 from data.database import get_alerts, get_latest_readings_per_node
 from scripts import leaf_check
+from sensors import leaf_adapter
 from sensors import vernier_adapter as va
 from sensors.api_adapter import _water_level_proxy
 from sensors.base import validate_reading
@@ -702,6 +703,20 @@ def test_the_leaf_panel_explains_an_answer_without_a_depth(leaf, last, status, a
     assert panel["tone"] == "warning"
     assert "answers, but gives no water depth" in panel["headline"]
     assert words in panel["headline"]
+
+
+def test_hostile_text_reaches_the_page_as_plain_text_or_not_at_all(leaf):
+    """The status holds the last problem, and two of them quote the answer: a strange field's
+    name, and the number behind HTTP."""
+    leaf.depth(4)
+    for name, words in (("note", "unexpected field 'note'"), ("\ud800", r"unexpected field '\ud800'")):
+        leaf.poll({**leaf_payload(depth=4, seq=9, boot_id=leaf.boot, day=leaf.day), name: 1}, after=20.0)
+        status = read_status(leaf.path)
+        assert status["last_error"] == words
+        assert words in leaf_panel(status)["headline"]
+    for word in (b"\x1b[1m\x00", b"**500**", b"5000", b"\xff"):
+        with pytest.raises(leaf_adapter.LeafError, match="^not an HTTP answer$"):
+            leaf_adapter._http_body(b"HTTP/1.0 " + word + b" OK\r\n\r\n{}", 4096)
 
 
 def test_the_leaf_panel_explains_a_kept_level_and_a_knock(leaf):

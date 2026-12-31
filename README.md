@@ -45,7 +45,7 @@ not field measurements; the leaf node's
 [first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
 physical sensor here)*:
 
-- **1295/1295 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **1297/1297 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL

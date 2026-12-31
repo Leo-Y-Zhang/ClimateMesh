@@ -131,7 +131,7 @@ def _active_scenario() -> str:
                 scenario = control.get("scenario")
                 if isinstance(scenario, str) and scenario in SCENARIOS:
                     return scenario
-    except (ValueError, OSError):      # no JSON, no text at all, or no file to read
+    except (ValueError, OSError, RecursionError):      # no JSON, no text at all, or no file to read
         pass
     return "normal"
 
