@@ -17,6 +17,8 @@ import pytest
 
 import run
 from dashboard import app as dashboard_app
+from dashboard import leaf_panel
+from sensors import leaf_adapter, vernier_adapter
 from simulation.scenarios import SCENARIOS
 
 # Values that must never come back out of the control file.
@@ -87,6 +89,18 @@ def test_malformed_control_file_uses_the_default(control_file, raw):
     control_file.write_bytes(raw)
     assert run._read_scenario("smog") == "smog"
     assert dashboard_app._active_scenario() == "normal"
+
+
+def test_no_file_on_the_disk_stops_a_reader(control_file, monkeypatch):
+    """Every reader of a local JSON file: no text at all, and lists in lists without an end."""
+    monkeypatch.setattr(vernier_adapter, "CONFIG_PATH", control_file)
+    for raw in (b"\xff\xfe", b"[" * 200_000):
+        control_file.write_bytes(raw)
+        assert run._read_scenario("smog") == "smog"
+        assert dashboard_app._active_scenario() == "normal"
+        assert vernier_adapter._configured_node("SOHO") == "SOHO"
+        assert leaf_adapter.load_config(control_file)[0] is None
+        assert leaf_panel.read_status(control_file) is None
 
 
 @pytest.mark.parametrize("raw", _NON_OBJECT_JSON)

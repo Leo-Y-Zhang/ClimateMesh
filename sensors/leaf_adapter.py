@@ -189,7 +189,7 @@ def load_config(path=None) -> tuple[LeafConfig | None, str]:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None, f"{path.name} not found"
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None, f"{path.name} is not valid JSON"
     section = raw.get("leaf_node") if isinstance(raw, dict) else None
     if not isinstance(section, dict):

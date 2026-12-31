@@ -104,6 +104,8 @@ def test_a_damaged_status_never_breaks_the_tab(damage):
     panel = leaf_panel(status(**damage), NOW)
     assert panel["tone"] in ("success", "info", "warning")
     assert isinstance(panel["headline"], str) and panel["headline"]
+    damage = {**damage, "flood_depth_cm": 10 ** 400}      # a number that no float can hold
+    assert "could not be read" in leaf_panel(status(**damage), NOW)["headline"]
 
 
 @pytest.mark.parametrize("raw", ["{not json", "[]", "null", "5"])

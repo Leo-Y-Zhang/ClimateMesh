@@ -43,7 +43,7 @@ def read_status(path=None) -> dict | None:
     path = Path(path) if path is not None else leaf_adapter.STATUS_PATH
     try:
         status = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     return status if isinstance(status, dict) else None
 
@@ -118,7 +118,7 @@ def leaf_panel(status: dict | None, now: datetime | None = None) -> dict:
     """
     try:
         return _panel(status, now or datetime.now(timezone.utc))
-    except (KeyError, TypeError, ValueError, AttributeError):
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return {"tone": "warning", "rows": [], "headline": (
             "The leaf status file (`data/leaf_status.json`) could not be read. The engine "
             "rewrites it every time it polls the leaf.")}
