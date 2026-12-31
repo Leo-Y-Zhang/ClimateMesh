@@ -15,9 +15,14 @@ import pytest
 from dashboard.leaf_panel import leaf_panel, read_status
 from sensors.leaf_adapter import CALM_LEVEL_M
 from tests.test_leaf_adapter import NODE
-from tests.test_never_calm_without_data import Leaf, flood, leaf, level_at  # noqa: F401 (a fixture)
+from tests.test_never_calm_without_data import Leaf, flood, level_at
 
 HOUR = 3600
+
+
+@pytest.fixture
+def leaf(tmp_path):
+    return Leaf(tmp_path)
 
 
 def frozen(leaf, seconds, every=60):
