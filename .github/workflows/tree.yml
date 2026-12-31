@@ -1,0 +1,33 @@
+name: Tree
+
+# On every push to every branch: what is on GitHub is public before a pull request is opened.
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  tree:
+    if: github.repository == 'Leo-Y-Zhang/ClimateMesh'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Nothing here that is not part of this repository
+        run: bash .github/check-tree.sh
+      - name: The check refuses such a folder, also when it was removed again
+        run: |
+          git config user.name check
+          git config user.email check@example.invalid
+          refused() { if bash .github/check-tree.sh; then echo "not refused: $1"; exit 1; fi; }
+          mkdir elsewhere
+          echo paper > elsewhere/paper.md
+          git add elsewhere
+          refused "a new folder"
+          git commit -qm add
+          git rm -rq elsewhere
+          git commit -qm remove
+          refused "a folder that was removed again"
