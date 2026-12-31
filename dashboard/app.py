@@ -10,6 +10,8 @@ prominently so nobody mistakes simulated or API data for physical-sensor data.
 from __future__ import annotations
 
 import json
+import os
+import sqlite3
 import sys
 import time
 from datetime import datetime
@@ -25,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from backend.playbooks import playbook_for
 from backend.risk_engine import alert_type_for
+from config.nodes import NODES
 from dashboard.accessibility import (
     PALETTES, read_aloud_html, sms_alert, spoken_summary,
 )
@@ -42,7 +45,7 @@ from dashboard.badges import (
 from dashboard.risk_map import BASEMAP, risk_map
 from dashboard.theme import ACCENT, band_html, configure_charts, dashboard_css
 from data.database import (
-    get_alerts, get_latest_readings_per_node, get_latest_run_meta,
+    DB_PATH, get_alerts, get_latest_readings_per_node, get_latest_run_meta,
     get_node_history, get_risk_scores, init_db,
 )
 from data.quality import origin_at
@@ -54,7 +57,16 @@ DEMO_CONTROL_PATH = Path(__file__).parent.parent / "data" / "demo_control.json"
 
 st.set_page_config(page_title="Climate Mesh", layout="wide")
 configure_charts()
-init_db()
+try:
+    init_db()
+except sqlite3.DatabaseError as problem:
+    # A locked database passes by itself; a damaged file (a power cut, a full card) does not.
+    if isinstance(problem, sqlite3.OperationalError):
+        raise
+    _name = Path(os.environ.get("CLIMATE_MESH_DB", DB_PATH)).name
+    st.error(f"**The database cannot be read.** Stop the engine, delete `{_name}` in the data "
+             "folder and start the engine again. Its stored readings are lost, nothing else.")
+    st.stop()
 
 # Compact source names for the narrow sidebar table; the full labels are in
 # the badges above the tabs.
@@ -128,7 +140,7 @@ def _act_now(merged: pd.DataFrame) -> None:
     panel = st.container(border=True)
     if acting.empty:
         highest = _by_risk(merged).iloc[0]
-        if without_a_reading(merged.to_dict("records")):
+        if without_a_reading(merged.to_dict("records")) or len(merged) < len(NODES):
             panel.info("No node with a good reading is at WARNING or CRITICAL.")
         else:
             panel.success("**Nothing to act on.** No node is at WARNING or CRITICAL.")

@@ -24,7 +24,9 @@ from pathlib import Path
 from config.nodes import NEIGHBOUR_RADIUS_KM, NEIGHBOURS, NODES_BY_ID
 from dashboard.accessibility import PALETTES, text_on
 from dashboard.badges import quality_label, source_label
-from dashboard.formatting import UNREAD, node_name, score_text, shown_band
+from dashboard.formatting import (
+    NO_READING, UNREAD, node_name, score_text, shown_band,
+)
 from dashboard.offline_map import BANDS, mesh_links
 
 BASEMAP = json.loads((Path(__file__).parent / "basemap.json").read_text(encoding="utf-8"))
@@ -235,6 +237,9 @@ def risk_map(rows: list[dict], colours: dict[str, str] | None = None,
     by_id = {p["node_id"]: p for p in places}
     sources = [p.get("source") for p in places]
     usual = max(set(sources), key=sources.count) if sources else None
+    # A place with no row at all is a place without a reading, not a place that is gone.
+    places += [{"node_id": n, "quality": "missing", "level": "SAFE", "source": None,
+                "shown": NO_READING} for n in NODES_BY_ID if n not in by_id]
 
     agreeing = agreeing_neighbours(focus, by_id) if focus in by_id else []
     strong = {tuple(sorted((focus, other))) for other in agreeing}
@@ -267,7 +272,7 @@ def risk_map(rows: list[dict], colours: dict[str, str] | None = None,
             mark += (f'<text class="number" x="{x:g}" y="{y + 6:g}" '
                      f'style="fill:{text_on(fill)}">{inside}</text>')
         # A place whose numbers come from somewhere else than most says so on the map.
-        extra = ("" if place.get("source") == usual else
+        extra = ("" if place.get("source") in (usual, None) else
                  f" ({escape(source_label(place.get('source')))})")
         marks.append(f'<g class="{"acting" if acting else "raised" if score >= 30 else "calm"}" '
                      f'data-node="{escape(node_id)}">{mark}'

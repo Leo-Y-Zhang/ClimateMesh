@@ -114,6 +114,19 @@ def test_recent_alerts_are_limited_and_playbooks_grouped(detector):
     assert len(overview.expander) == 2
 
 
+def test_a_damaged_database_is_named_with_the_way_out(monkeypatch, tmp_path):
+    """A power cut can leave a file that SQLite refuses; "an error" helps nobody then."""
+    damaged = tmp_path / "damaged.db"
+    damaged.write_bytes(b"this is no database " * 200)
+    monkeypatch.setenv("CLIMATE_MESH_DB", str(damaged))
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(APP), default_timeout=120).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert len(at.error) == 1 and "delete `damaged.db`" in at.error[0].value
+    assert str(tmp_path) not in at.error[0].value  # a path can hold somebody's name
+    assert not at.tabs and not at.success          # and nothing that could look like an all-clear
+
+
 def test_dashboard_renders_with_accessibility_and_data(detector):
     insert_readings(SimulatedAdapter(demo=True).read_all("flood", tick=0.0))
     for risk in compute_all(get_latest_readings_per_node(), detector):

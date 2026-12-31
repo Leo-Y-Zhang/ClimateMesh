@@ -152,6 +152,15 @@ def test_nobody_measured_it_is_a_question_mark_on_grey_and_never_calm(quality):
     assert "2/100 NO READING" in card and not any("SAFE" in line for line in card)
 
 
+def test_a_place_that_is_not_in_the_rows_at_all_does_not_vanish_from_the_map():
+    picture = rm.risk_map(rows(2.0)[:2])
+    for node_id in ALL[2:]:
+        here = place(picture, node_id)
+        assert "?" in words(here) and rm.UNKNOWN in fill(here)
+    assert picture.count("NO READING") == 18 and "no good reading now" in picture
+    assert picture.count("source: Digital Twin (Demo)") == 2      # no source is claimed for the rest
+
+
 def test_a_high_place_that_went_quiet_keeps_its_level_and_says_that_it_is_old():
     unread = rows(90.0)
     unread[0]["quality_flag"] = "stale"

@@ -22,7 +22,7 @@ from dashboard.formatting import (
     age_phrase, corroboration_line, headline, measured_line, node_name,
 )
 from data.database import (
-    get_latest_readings_per_node, get_risk_scores, insert_alert, insert_readings,
+    _get_conn, get_latest_readings_per_node, get_risk_scores, insert_alert, insert_readings,
     insert_risk_score, record_run_start,
 )
 from sensors.simulated_adapter import SimulatedAdapter
@@ -111,6 +111,19 @@ def test_a_quiet_network_says_so_instead_of_showing_nothing():
     page = _page(_render())
     assert "Nothing to act on" in page
     assert "Act now" not in page
+
+
+def test_a_network_with_places_missing_is_not_called_quiet():
+    """Two calm places out of twenty are no all-clear."""
+    _seed("normal")
+    conn = _get_conn()
+    conn.execute("DELETE FROM sensor_readings WHERE node_id NOT IN ('CAMDEN', 'ILFORD')")
+    conn.commit()
+    at = _render()
+    page = _page(at)
+    assert "Nothing to act on" not in page
+    assert any("No node with a good reading is at" in i.value for i in at.info)
+    assert "2/20 nodes" in page
 
 
 def test_an_uncorroborated_node_sends_the_reader_to_the_sensor_not_the_river():
