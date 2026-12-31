@@ -67,7 +67,12 @@ its box. All numbers: [the first readings](../evidence/leaf-depth/2026-12-28/REA
    ends none. A flood is seen one reading (2 seconds) later for it. A sensor that
    hears the water only now and then is believed when two depths within a minute
    agree to 3 cm and nothing sat on the sensor in between. Something in the beam for
-   two readings or more still counts as water.
+   two readings or more still counts as water. A distance that has not moved by a
+   millimetre for two days is no depth: outdoors the warmth of the air alone moves the
+   echo of a working sensor more than that. In a heated room or a culvert it may not,
+   and then a healthy sensor is called stuck until its distance moves. If the hub restarts while a sensor is silent
+   or under water, a high level is read back, flagged `stale`, and the alert says
+   when it was measured.
    After 60 seconds without a depth an alert says "Check the sensor". The full
    table is at the top of `sensors/leaf_adapter.py`.
 
