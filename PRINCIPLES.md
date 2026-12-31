@@ -1,5 +1,5 @@
 # Principles
-Checked: 2026-12-28
+Checked: 2026-12-31
 
 ## Product principles
 - Every reading, map point, alert and export says where it came from (hardware, live API, demo, simulation or archive)
@@ -8,7 +8,8 @@ Checked: 2026-12-28
   it has no reading, and somebody is told to check the sensor.
 - One sensor on its own never raises the flood advice. It raises "check the sensor", so nobody is sent to a river on the
   word of a broken part, and a real flood that only one sensor sees is still reported.
-- It runs with no internet, no sensors and no account, on a Raspberry Pi 5 or any computer.
+- It runs with no internet, no sensors and no account, on a Raspberry Pi 5 or any computer. The dashboard asks no map
+  service, so nobody outside learns that or where somebody is looking.
 - It is not an official warning system. It advises, it sends nothing to anyone (the text message is a preview), and it
   always points to the official warnings.
 - No sensor has been proven in the field yet. Until one has, no result is called a field result.
@@ -39,6 +40,8 @@ theft or vandalism of the box, and break-ins to the Pi itself.
 | The water comes within 3 cm of the sensor, too close to measure | After rising water `too_close` is the highest level until there is a depth again; on a dry sensor it is a leaf or an insect, so it raises only "check the sensor" | `tests/test_never_calm_without_data.py::test_rising_water_that_blinds_the_sensor_is_the_highest_level`, `tests/test_never_calm_without_data.py::test_too_close_on_a_dry_sensor_is_a_sensor_to_check_never_a_flood` |
 | One stray echo decides: an insect crosses the beam and then sits on a dry sensor, or a single "dry" echo comes from under water | One reading alone changes nothing (only the first one after the hub starts counts at once): the middle one of the last three depths counts, and after a gap a level falls only on three depths in a row. A flood is seen one reading (2 seconds) later for it | `tests/test_never_calm_without_data.py::test_one_echo_above_a_dry_floor_decides_nothing`, `tests/test_never_calm_without_data.py::test_stray_dry_echoes_under_water_do_not_end_a_high_level` |
 | A calm level that nobody measured stands on a map, in a counter, a table, a sentence or an export | Without a good reading "SAFE" is shown as "NO READING", and a higher level as, for example, "WARNING (old data)"; the scores and alerts in the export carry the quality flag of their reading | `tests/test_no_reading_on_screen.py::test_a_calm_score_without_a_reading_is_nowhere_called_safe`, `tests/test_no_reading_on_screen.py::test_the_export_keeps_the_quality_next_to_every_score_and_alert` |
+| The map says more than the engine knows: it names a neighbour as a witness that was not counted, or rounds a score of 79.6 into the next band | The witnesses are drawn only when their number is the engine's own; scores are floored like everywhere on the page | `tests/test_risk_map.py::test_no_witness_is_drawn_when_the_engine_counted_another_number`, `tests/test_risk_map.py::test_a_score_just_below_a_band_is_not_rounded_into_it` |
+| A drill is taken for a real flood, or a real flood for a drill | The first line of the page counts what was measured and what is simulated, from the rows themselves | `tests/test_actionability.py::test_measured_line_counts_the_rows_and_never_rounds_up` |
 | A sensor that was knocked, or a Vernier channel without a number, reads as calm | A distance well beyond the dry ground is no depth; a Vernier number that is absent or impossible makes the reading missing; `run.py` marks any other reading without a number as missing | `tests/test_never_calm_without_data.py::test_a_knocked_sensor_gives_no_depth`, `tests/test_never_calm_without_data.py::test_a_channel_without_a_number_is_missing_not_calm`, `tests/test_never_calm_without_data.py::test_a_reading_with_a_number_missing_is_stored_as_missing` |
 | The leaf restarts in a storm, or its clock is on another day, and today's rain is lost | Rain already counted today stays counted; a wrong day or a stuck rain gauge raises "check the sensor" | `tests/test_never_calm_without_data.py::test_rain_counted_before_the_leaf_restarts_still_counts`, `tests/test_never_calm_without_data.py::test_a_clock_on_another_day_does_not_throw_the_rain_away` |
 | The hub restarts while a sensor is silent, or while it answers `too_close` from under the water: what it last measured is forgotten, so its place can start again at SAFE | It is marked missing, and an alert says "check the sensor" after 60 seconds | OPEN: read the last level back from `data/leaf_status.json` |

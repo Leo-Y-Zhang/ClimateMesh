@@ -415,7 +415,11 @@ with tabs[1]:
 # === NODE DETAIL ==========================================================
 with tabs[2]:
     if not readings_df.empty:
-        node_id = st.selectbox("Select node", sorted(readings_df["node_id"]))
+        _choices = sorted(readings_df["node_id"])
+        if st.session_state.get("node_detail") not in _choices:      # the first look: the worst
+            st.session_state["node_detail"] = (_by_risk(merged).iloc[0]["node_id"]
+                                               if not merged.empty else _choices[0])
+        node_id = st.selectbox("Select node", _choices, key="node_detail")
         row = readings_df[readings_df["node_id"] == node_id].iloc[0]
         rrow = (risks_df[risks_df["node_id"] == node_id]
                 if "node_id" in risks_df.columns else pd.DataFrame())

@@ -2,6 +2,14 @@
 
 **Decentralised climate monitoring & AI-powered early-warning mesh — runs on a Raspberry Pi 5.**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/live-map-flood-demo-dark.png">
+  <img alt="The dashboard's first screen in the flood demo: a map of London with twenty places, a red ring around Regent's Canal, strong lines to the three neighbours that agree with it, and beside the map what to do. The top line says that all 20 readings are simulated." src="docs/screenshots/live-map-flood-demo.png">
+</picture>
+
+*The first screen in the flood demo. The ring marks the place the message is about, the strong lines go to the
+neighbours that see the same, and the top line says what was measured: here nothing, every value is simulated.*
+
 **The problem.** Flood and heat warnings fail exactly where they matter: the
 nearest official flood gauge can be kilometres from the stream that actually
 overflows, so by the time a warning reaches a community, the water is already
@@ -37,7 +45,7 @@ not field measurements; the leaf node's
 [first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
 physical sensor here)*:
 
-- **1151/1151 automated tests pass** on Python 3.11 (Linux, 28 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **1181/1181 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -59,9 +67,12 @@ Built by a team of two.
 
 An 8-tab Streamlit dashboard reads the same SQLite database the engine writes:
 
-- **Live Map** — the 20 nodes on a Greater London map, coloured by band and
-  sized by risk score, with the mesh links between neighbours and a
-  provenance badge on hover. It draws its own basemap, so it needs no internet.
+- **Live Map** — one message (where, how bad, what to do, why) beside a map of
+  the 20 nodes, coloured by band and sized by risk score. A ring marks the place
+  the message is about and strong links go to the neighbours that agree with it.
+  A place without a good reading is a question mark on grey, never green. The map
+  is drawn in the page itself, on official outlines, so it needs no internet and
+  asks no map service.
 - **Network Overview** — average risk, highest-risk node, active alerts, and
   risk-by-node / risk-distribution charts.
 - **Node Detail** — one node's readings, its six risk sub-scores, and a
@@ -182,6 +193,14 @@ This is a small indoor bench check, not an accuracy for a flood: nothing deeper,
 and no rain has been measured, and the node is not in its box yet. All readings and
 limits: [evidence/leaf-depth/2026-12-28](evidence/leaf-depth/2026-12-28/README.md).
 
+<!-- PHOTOGRAPHS OF THE NODE GO HERE, two or three of them, files in docs/photos/.
+     Before adding one: no people, no place that can be recognised, location data removed.
+     Then take the three rows below out of this comment.
+| The node on the bench | Sensor above the water, with the ruler | In its box |
+|---|---|---|
+| ![Pico 2 W with the ultrasonic sensor on the bench](docs/photos/node-bench.jpg) | ![The sensor above still water, a ruler beside it](docs/photos/node-water.jpg) | ![The node in its box](docs/photos/node-box.jpg) |
+-->
+
 **Weeks alone.** The leaf keeps a diary on its own flash memory, a line every five
 minutes for up to 114 days, so it can stand outside with nobody asking. A computer
 fetches the lines later (`scripts/leaf_collect.py`) and compares the rain with the
@@ -195,7 +214,7 @@ has not run on the real Pico yet, and there is no comparison yet. How to do it:
 ## Quick start (any computer)
 
 **Prerequisites:** Python **3.11, 3.12 or 3.13** and `git`. The recorded-event
-replay was verified on Python 3.11.2; the current 1151-test suite passes on Python 3.11.
+replay was verified on Python 3.11.2; the current suite passes on Python 3.11 and 3.13.
 CI runs 3.11 (what Raspberry Pi OS Bookworm
 ships) and 3.13 (what the Trixie-based release ships) on x86-64, plus 3.11 on
 a 64-bit Arm runner that installs prebuilt wheels only. Nothing else is needed
@@ -225,7 +244,7 @@ pytest
 step. One command runs everything a reviewer needs:
 
 ```bash
-python scripts/judge_validate.py   # smoke test + all 1151 tests + 2 demo cycles + export
+python scripts/judge_validate.py   # smoke test + all tests + 2 demo cycles + export
 python scripts/evaluate.py         # detection and false-alarm rates vs a thresholds-only baseline
 ```
 
@@ -551,8 +570,8 @@ including the terminal evidence, is in [`docs/screenshots/`](docs/screenshots/).
 
 | | |
 |---|---|
-| **Live Map (flood)** — the 20 nodes coloured by band and sized by risk, on the tile-free **Offline basemap**: grey lines are the mesh links between neighbours, blue lines the waterways | **Live Map (heatwave)** — after clicking *Heatwave* in the sidebar: the urban nodes light up instead of the river nodes |
-| ![Live Map, flood, demo data, offline basemap](docs/screenshots/live-map-flood-demo.png) | ![Live Map, heatwave, demo data, offline basemap](docs/screenshots/live-map-heatwave-demo.png) |
+| **Live Map (flood)** — the river nodes lead; the ring is the place the message is about, the strong links are the neighbours that agree | **Live Map (heatwave)** — after clicking *Heatwave* in the sidebar: the built-up nodes light up instead of the river nodes |
+| ![Live Map, flood, demo data](docs/screenshots/live-map-flood-demo.png) | ![Live Map, heatwave, demo data](docs/screenshots/live-map-heatwave-demo.png) |
 | **Network Overview** — fleet risk, highest node, active alerts, risk-by-node and distribution charts | **Node Detail** — Regent's Canal: readings, provenance badges, the plain-English *Why:* line and the six sub-scores |
 | ![Network Overview, flood, demo data](docs/screenshots/network-overview-flood-demo.png) | ![Node Detail, flood, demo data](docs/screenshots/node-detail-flood-demo.png) |
 | **AI Explainability** — which nodes the Isolation Forest flagged and why | **Hardware Readiness** — honest "no physical sensor detected" state |
@@ -564,8 +583,7 @@ including the terminal evidence, is in [`docs/screenshots/`](docs/screenshots/).
 
 Terminal evidence for `demo_tour.py`, `pytest`, `smoke_test.py` and
 `test_hardware_read.py` (FALLBACK SIMULATION, no sensor attached) is in the
-same folder. With internet, untick **Offline basemap** and the same nodes sit
-on a street map.
+same folder.
 
 ### What the screenshots show (and how to retake them)
 
@@ -642,7 +660,8 @@ ClimateMesh/
     playbooks.py             # community action playbooks per hazard
   data/database.py           # SQLite storage (readings, risk, alerts, runs)
   dashboard/app.py           # 8-tab Streamlit dashboard
-  dashboard/offline_map.py   # tile-free Live Map: nodes, mesh links, waterways (pure, unit-tested)
+  dashboard/risk_map.py      # the Live Map, one SVG for both themes (pure, unit-tested)
+  dashboard/basemap.json     # outline of London and its waterways, from scripts/build_basemap.py
   dashboard/badges.py        # provenance + quality badge wording (pure, unit-tested)
   data/sensor_config.json    # optional: which node the physical sensor represents
   scripts/
@@ -794,12 +813,6 @@ never confused. See [docs/evidence_checklist.md](docs/evidence_checklist.md).
   `python run.py --mode demo --scenario flood --judge-mode`.
 - **`api` mode shows a fallback note** → no internet; it automatically uses
   simulation. This is expected and clearly labelled.
-- **Map doesn't render** → the bundled Streamlit/Plotly versions use free
-  OpenStreetMap-based tiles (no API key). Ensure `pip install -r requirements.txt`
-  completed. The street tiles are the one thing that needs internet, so the
-  **Offline basemap** in the sidebar is ticked by default: the Live Map draws
-  the 20 labelled nodes, the mesh links between neighbours and the Thames, Lea,
-  Wandle and Regent's Canal, fully offline. Untick it for street tiles.
 - **`pytest: command not found`** → use `python -m pytest`.
 - **Reset everything** → `python scripts/reset_demo_db.py`.
 
@@ -815,7 +828,7 @@ action playbooks**, **mesh correlation**, a **local digital twin**, and
 ```bash
 python scripts/judge_validate.py     # one command: smoke + pytest + demos + export
 python scripts/demo_tour.py          # one command: all 5 scenarios, deterministic
-pytest                               # the full unit-test suite (1151 tests)
+pytest                               # the full unit-test suite
 python scripts/smoke_test.py
 python scripts/run_validation.py --mode demo --scenario flood
 python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION
@@ -845,4 +858,6 @@ Built by a team of two.
 ## Licence
 
 MIT; the copyright notice is in [LICENSE](LICENSE). Anyone may run,
-study, copy and adapt it, with attribution.
+study, copy and adapt it, with attribution. The outline of London and its waterways in
+`dashboard/basemap.json` contains OS data and National Statistics data © Crown copyright and
+database right 2026, under the Open Government Licence v3.0.

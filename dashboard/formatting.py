@@ -194,7 +194,7 @@ def measured_line(rows: list[dict]) -> str:
     simulated = sum(s in ("demo", "simulation") for s in sources)
     unknown = len(sources) - simulated - sum(n for n, _ in real)
     if not real and not unknown:
-        return (f"All {len(sources)} readings are simulated. Nothing on this screen was measured."
+        return (f"All {len(sources)} readings are simulated. None of them was measured."
                 if sources else "No readings yet.")
     parts = real + [(simulated, "simulated"), (unknown, "of unknown origin")]
     listed = ", ".join(f"{n} {words}" for n, words in parts if n)

@@ -151,16 +151,26 @@ def test_the_header_names_the_highest_risk_node_and_its_band():
     assert any(f"flood risk at {escape(name)}</p>" in worst for name in named), (worst, named)
 
 
+def test_node_detail_opens_at_the_worst_place_and_then_stays_where_it_was_put():
+    _seed("flood")
+    at = _render()
+    box = next(s for s in at.selectbox if s.label == "Select node")
+    assert box.value == "REGENTS-CANAL"
+    at = box.set_value("ILFORD").run()
+    at = at.run()
+    assert next(s for s in at.selectbox if s.label == "Select node").value == "ILFORD"
+
+
 def test_the_first_line_says_that_nothing_was_measured():
     _seed("flood")
     at = _render()
     assert at.markdown[0].value.startswith(
-        "**All 20 readings are simulated. Nothing on this screen was measured.**")
+        "**All 20 readings are simulated. None of them was measured.**")
 
 
 @pytest.mark.parametrize("sources, line", [
     ([], "No readings yet."),
-    (["demo"] * 3, "All 3 readings are simulated. Nothing on this screen was measured."),
+    (["demo"] * 3, "All 3 readings are simulated. None of them was measured."),
     (["hardware"] + ["simulation"] * 19, "20 readings: 1 from a physical sensor, 19 simulated."),
     (["api"] * 20, "20 readings: 20 from the live weather feed."),
     (["hardware", "api", "archive", "demo", "typo"],
