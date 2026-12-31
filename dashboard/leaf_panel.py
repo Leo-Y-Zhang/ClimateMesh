@@ -26,6 +26,8 @@ _DISTANCE_PROBLEMS = {
     "too_far": "nothing within range of the sensor",
     "moved": "the surface is further away than the dry ground: the sensor may have been "
              "knocked, or the dry distance has to be measured again",
+    "frozen": "the distance has not moved by a millimetre for two days: the sensor may be "
+              "stuck, so what it says is not believed until it moves",
 }
 # What its node does while the leaf answers without a depth, by the engine's state.
 _WITHOUT_DEPTH = {
