@@ -343,22 +343,23 @@ def test_the_page_comes_back_by_itself_with_what_the_reader_chose(detector, monk
     told, _ = _timers(monkeypatch)
     monkeypatch.setattr("streamlit.elements.lib.policies._shown_default_value_warning", False)
     at = AppTest.from_file(str(APP), default_timeout=30)
-    for key, value in (("auto_refresh", True), ("large_text", True), ("node_detail", "ILFORD")):
-        at.session_state[key] = value
     at.run()
     assert at.success and told == [10, 2]         # each run of the page cancels the timers before it
+    at.checkbox(key="large_text").check().run()   # ticked and chosen on the page, as a reader does
+    at.selectbox(key="node_detail").select("ILFORD").run()
+    told.clear()
     for _ in range(2):
         with monkeypatch.context() as broken:
             _break(broken, "get_alerts", sqlite3.OperationalError("disk I/O error"))
             at.run()
         assert at.error and not (at.tabs or at.success or at.metric or at.markdown)
-    assert told == [10, 2] * 3
+    assert told == [10, 2] * 2
     at.run()
-    assert not at.exception and not at.error and len(at.tabs) == 8 and told == [10, 2] * 4
+    assert not at.exception and not at.error and len(at.tabs) == 8 and told == [10, 2] * 3
     assert at.checkbox(key="large_text").value and at.selectbox(key="node_detail").value == "ILFORD"
     assert not any("Session State" in w.value for w in at.warning)     # no talk of our own insides
     at.checkbox(key="auto_refresh").uncheck().run()
-    assert len(told) == 8                         # switched off is off
+    assert len(told) == 6                         # switched off is off
 
 
 def test_dashboard_renders_with_accessibility_and_data(detector):
