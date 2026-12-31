@@ -822,6 +822,9 @@ python scripts/test_hardware_read.py # REAL HARDWARE vs FALLBACK SIMULATION
 python scripts/pi_benchmark.py       # cycle time, training time, peak memory on this machine
 ```
 
+To have git refuse a push that holds a file or folder which is not part of this repository:
+`install -m 755 .github/check-tree.sh .git/hooks/pre-push`.
+
 ## Roadmap
 
 In priority order — each item is *not done yet* until it is moved into the

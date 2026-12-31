@@ -1,6 +1,7 @@
 name: Tree
 
-# On every push to every branch: what is on GitHub is public before a pull request is opened.
+# On a push to any branch, because what is on GitHub is public before a pull request is opened. GitHub takes
+# this file from the pushed commit: a branch without it is not looked at, nor is a commit with [skip ci].
 on: push
 
 permissions:
@@ -22,12 +23,23 @@ jobs:
         run: |
           git config user.name check
           git config user.email check@example.invalid
+          clean=$(git rev-parse HEAD)
           refused() { if bash .github/check-tree.sh; then echo "not refused: $1"; exit 1; fi; }
-          mkdir elsewhere
-          echo paper > elsewhere/paper.md
-          git add elsewhere
-          refused "a new folder"
-          git commit -qm add
-          git rm -rq elsewhere
-          git commit -qm remove
-          refused "a folder that was removed again"
+          push() { echo "refs/heads/a $1 refs/heads/a $2" | bash .github/check-tree.sh origin address; }
+          for name in elsewhere $'caf\xe9'; do   # the second one is not UTF-8
+            git checkout -q --detach "$clean"
+            mkdir "$name"
+            echo text > "$name/file.txt"
+            git add "$name"
+            refused "a new folder"
+            git commit -qm add
+            git rm -rq "$name"
+            git commit -qm remove
+            refused "a folder that was removed again"
+          done
+          # As a pre-push hook it judges what is pushed, not what is checked out.
+          pushed=$(git rev-parse HEAD)
+          git checkout -q --detach "$clean"
+          if push "$pushed" "$clean"; then echo "not refused: a push"; exit 1; fi
+          push "$clean" "$clean"
+          push 0000000000000000000000000000000000000000 "$clean"   # a branch that is deleted
