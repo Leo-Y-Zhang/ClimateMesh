@@ -342,9 +342,13 @@ def test_the_page_comes_back_by_itself_with_what_the_reader_chose(detector, monk
     _calm_mesh(detector)
     told, _ = _timers(monkeypatch)
     monkeypatch.setattr("streamlit.elements.lib.policies._shown_default_value_warning", False)
+
+    def talks_of_our_insides() -> bool:
+        return any("Session State" in w.value for w in at.warning)
     at = AppTest.from_file(str(APP), default_timeout=30)
     at.run()
     assert at.success and told == [10, 2]         # each run of the page cancels the timers before it
+    assert not talks_of_our_insides()
     at.checkbox(key="large_text").check().run()   # ticked and chosen on the page, as a reader does
     at.selectbox(key="node_detail").select("ILFORD").run()
     told.clear()
@@ -357,7 +361,7 @@ def test_the_page_comes_back_by_itself_with_what_the_reader_chose(detector, monk
     at.run()
     assert not at.exception and not at.error and len(at.tabs) == 8 and told == [10, 2] * 3
     assert at.checkbox(key="large_text").value and at.selectbox(key="node_detail").value == "ILFORD"
-    assert not any("Session State" in w.value for w in at.warning)     # no talk of our own insides
+    assert not talks_of_our_insides()
     at.checkbox(key="auto_refresh").uncheck().run()
     assert len(told) == 6                         # switched off is off
 
