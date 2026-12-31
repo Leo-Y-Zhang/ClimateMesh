@@ -114,6 +114,13 @@ def test_an_unreadable_status_file_is_no_status(tmp_path, raw):
     path.write_text(raw)
     assert read_status(path) is None
     assert read_status(tmp_path / "absent.json") is None
+    path.write_text(json.dumps(status()))
+    assert read_status(path) == status()
+    # What the page itself uses, outside the panel: a place on the map, and text to print.
+    for damage in ({"node_id": []}, {"node_id": {}}, {"node_id": None}, {"address": 10 ** 400}, {"address": [1, 2]},
+                   {"address": "\ud800"}, {"last_error": "\ud800"}, {"reading": {"board": "\ud800"}}):
+        path.write_text(json.dumps(status(**damage)))
+        assert read_status(path) is None, damage
 
 
 # --- The page itself -----------------------------------------------------------

@@ -91,8 +91,8 @@ def test_malformed_control_file_uses_the_default(control_file, raw):
     assert dashboard_app._active_scenario() == "normal"
 
 
-def test_no_file_on_the_disk_stops_a_reader(control_file, monkeypatch):
-    """Every reader of a local JSON file: no text at all, and lists in lists without an end."""
+def test_no_damage_stops_the_readers_of_settings_and_status(control_file, monkeypatch):
+    """No text at all, and lists in lists without an end."""
     monkeypatch.setattr(vernier_adapter, "CONFIG_PATH", control_file)
     for raw in (b"\xff\xfe", b"[" * 200_000):
         control_file.write_bytes(raw)
