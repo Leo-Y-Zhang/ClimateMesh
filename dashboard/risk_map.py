@@ -42,17 +42,17 @@ ACTING = ("WARNING", "CRITICAL")
 
 # Which side of its marker a name goes on, so that close places never write over each other.
 LABEL_SIDE = {
-    "HYDE-PARK": "left", "CENTRAL-LDN": "above", "REGENTS-CANAL": "left", "CAMDEN": "right",
+    "HYDE-PARK": "left", "CENTRAL-LDN": "above", "REGENTS-CANAL": "left", "CAMDEN": "above",
     "CANARY-WHARF": "left", "GREENWICH": "left", "STRATFORD": "right",
     "VICTORIA-PARK": "left", "RIVER-LEA": "right", "WALTHAMSTOW": "right",
     "THAMES-BARRIER": "above", "ILFORD": "above", "LEWISHAM": "below", "DULWICH": "below",
-    "BRIXTON": "right", "PUTNEY": "left", "RIVER-WANDLE": "right", "WIMBLEDON": "below",
+    "BRIXTON": "right", "PUTNEY": "left", "RIVER-WANDLE": "below", "WIMBLEDON": "below",
     "RICHMOND-PARK": "below", "HAMPSTEAD": "left",
 }
 # Where each waterway's name sits: longitude, latitude, turn in degrees.
 WATER_NAMES = {
     "River Thames": (0.088, 51.5135, 0), "River Lea": (-0.0520, 51.6010, 74),
-    "River Wandle": (-0.1735, 51.4330, 82), "Regent's Canal": (-0.0930, 51.5265, 0),
+    "River Wandle": (-0.1735, 51.4270, 82), "Regent's Canal": (-0.0930, 51.5265, 0),
 }
 
 # The page adds this to its style sheet. ``--map-*`` first in the light theme, then

@@ -68,14 +68,14 @@ def test_a_kilometre_is_as_long_in_every_direction():
         assert math.hypot(x1 - x0, y1 - y0) / rm.UNITS_PER_KM == pytest.approx(km, rel=0.01)
 
 
-def label_boxes(picture: str) -> dict[str, tuple[float, float, float, float]]:
+def label_boxes(picture: str, letter=8.6, tall=15) -> dict[str, tuple[float, float, float, float]]:
     """Where each name stands, with a generous width for its letters."""
     boxes = {}
     for node_id in ALL:
         text = next(t for t in place(picture, node_id).iter("text") if t.get("class") == "label")
-        wide, x, y = len(text.text) * 8.6, float(text.get("x")), float(text.get("y"))
+        wide, x, y = len(text.text) * letter, float(text.get("x")), float(text.get("y"))
         left = {"start": x, "middle": x - wide / 2, "end": x - wide}[text.get("text-anchor")]
-        boxes[node_id] = (left, y - 15, left + wide, y + 4)
+        boxes[node_id] = (left, y - tall, left + wide, y + 4)
     return boxes
 
 
@@ -93,6 +93,21 @@ def test_no_name_leaves_the_picture_or_touches_another_name_or_marker(score):
     for a, b in combinations(ALL, 2):
         (l0, t0, r0, b0), (l1, t1, r1, b1) = boxes[a], boxes[b]
         assert r0 <= l1 or r1 <= l0 or b0 <= t1 or b1 <= t0, (a, b)
+
+
+def test_no_two_names_touch_in_the_larger_letters_of_a_small_screen():
+    """The worst case is a storm: all twenty places are acting, so all twenty are named."""
+    assert ".mesh-map .acting .label { font-size: 27px;" in rm.MAP_CSS
+    boxes = label_boxes(rm.risk_map(rows(100.0), focus="BRIXTON"), letter=12.2, tall=20)
+    touching = [(a, b) for a, b in combinations(ALL, 2)
+                if not (boxes[a][2] <= boxes[b][0] or boxes[b][2] <= boxes[a][0]
+                        or boxes[a][3] <= boxes[b][1] or boxes[b][3] <= boxes[a][1])]
+    for name, (left, top, right, bottom) in boxes.items():
+        for other in ALL:
+            x, y = rm.project(NODES_BY_ID[other]["longitude"], NODES_BY_ID[other]["latitude"])
+            if other != name and left - 19 < x < right + 19 and top - 19 < y < bottom + 19:
+                touching.append((name, "marker of", other))
+    assert touching == []
 
 
 def test_the_links_drawn_are_exactly_the_engines_neighbours():
