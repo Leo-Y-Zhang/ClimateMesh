@@ -112,7 +112,8 @@ def test_a_damaged_status_never_breaks_the_tab(damage):
 def test_an_unreadable_status_file_is_no_status(tmp_path, raw):
     path = tmp_path / "leaf_status.json"
     path.write_text(raw)
-    assert read_status(path) is None
+    assert read_status(path) == {}
+    assert "could not be read" in leaf_panel(read_status(path), NOW)["headline"]
     assert read_status(tmp_path / "absent.json") is None
     path.write_text(json.dumps(status()))
     assert read_status(path) == status()
@@ -120,7 +121,7 @@ def test_an_unreadable_status_file_is_no_status(tmp_path, raw):
     for damage in ({"node_id": []}, {"node_id": {}}, {"node_id": None}, {"address": 10 ** 400}, {"address": [1, 2]},
                    {"address": "\ud800"}, {"last_error": "\ud800"}, {"reading": {"board": "\ud800"}}):
         path.write_text(json.dumps(status(**damage)))
-        assert read_status(path) is None, damage
+        assert read_status(path) == {}, damage
 
 
 # --- The page itself -----------------------------------------------------------

@@ -100,7 +100,7 @@ def test_no_damage_stops_the_readers_of_settings_and_status(control_file, monkey
         assert dashboard_app._active_scenario() == "normal"
         assert vernier_adapter._configured_node("SOHO") == "SOHO"
         assert leaf_adapter.load_config(control_file)[0] is None
-        assert leaf_panel.read_status(control_file) is None
+        assert leaf_panel.read_status(control_file) == {}
 
 
 @pytest.mark.parametrize("raw", _NON_OBJECT_JSON)

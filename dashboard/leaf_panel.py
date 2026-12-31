@@ -39,7 +39,7 @@ _WITHOUT_DEPTH = {
 
 
 def read_status(path=None) -> dict | None:
-    """The engine's latest leaf status, or None if there is none to read.
+    """The engine's latest leaf status, None if there is none, {} if it is damaged.
 
     The page looks the node up and prints the texts, so a status without these two
     texts, or with characters that cannot be sent to a browser, is a damaged one."""
@@ -47,10 +47,12 @@ def read_status(path=None) -> dict | None:
     try:
         status = json.loads(path.read_text(encoding="utf-8"))
         json.dumps(status, ensure_ascii=False).encode("utf-8")
-    except (OSError, ValueError, RecursionError):
+    except FileNotFoundError:
         return None
+    except (OSError, ValueError, RecursionError):
+        return {}
     whole = isinstance(status, dict) and all(isinstance(status.get(key), str) for key in ("node_id", "address"))
-    return status if whole else None
+    return status if whole else {}
 
 
 def _age(timestamp, now: datetime) -> float | None:
@@ -83,7 +85,7 @@ def _health(reading: dict) -> str:
 
 
 def _rows(status: dict, now: datetime) -> list[dict]:
-    node_id = status.get("node_id")
+    node_id = status["node_id"]
     node = NODES_BY_ID.get(node_id, {})
     rows = [("Address", status.get("address", "unknown")),
             ("Stands in for", f"{node.get('node_name', node_id)}, node {node_id}")]
@@ -130,7 +132,7 @@ def leaf_panel(status: dict | None, now: datetime | None = None) -> dict:
 
 
 def _panel(status: dict | None, now: datetime) -> dict:
-    if not status:
+    if status is None:
         return {"tone": "info", "rows": [], "headline": (
             "No leaf node has been polled. To add one, put its address in "
             "`data/sensor_config.json` and run `python run.py --mode leaf` "

@@ -303,7 +303,7 @@ def _exact_fields(obj: dict, expected: set, prefix: str) -> None:
     if missing:
         raise LeafError(f"missing field {prefix}{missing[0]}")
     if extra:
-        raise LeafError(f"unexpected field {prefix}{extra[0]}")
+        raise LeafError(f"unexpected field {prefix + extra[0]!r}")
 
 
 def _whole(obj, key, low, high, prefix=""):

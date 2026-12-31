@@ -704,6 +704,16 @@ def test_the_leaf_panel_explains_an_answer_without_a_depth(leaf, last, status, a
     assert words in panel["headline"]
 
 
+def test_a_hostile_field_name_reaches_the_page_as_plain_text(leaf):
+    """The status holds the name of a field that does not belong in the answer: text from the network."""
+    leaf.depth(4)
+    for name, words in (("note", "unexpected field 'note'"), ("\ud800", r"unexpected field '\ud800'")):
+        leaf.poll({**leaf_payload(depth=4, seq=9, boot_id=leaf.boot, day=leaf.day), name: 1}, after=20.0)
+        status = read_status(leaf.path)
+        assert status["last_error"] == words
+        assert words in leaf_panel(status)["headline"]
+
+
 def test_the_leaf_panel_explains_a_kept_level_and_a_knock(leaf):
     flood(leaf, 0, 12)
     leaf.silent(90)
