@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from backend.risk_engine import compute_all
-from dashboard.accessibility import PALETTES, band_scale
+from dashboard.accessibility import PALETTES
 from data.database import (
     get_latest_readings_per_node, insert_alert, insert_readings, insert_risk_score,
     record_run_start,
@@ -30,7 +30,6 @@ def _render(**state):
 
     at = AppTest.from_file(str(APP), default_timeout=120)
     at.session_state["auto_refresh"] = False  # otherwise the page reruns forever
-    at.session_state["offline_map"] = True    # tile-free map, like a Pi with no internet
     for key, value in state.items():
         at.session_state[key] = value
     at.run()
@@ -69,7 +68,8 @@ def test_dashboard_renders_every_tab_with_live_data(detector, tmp_path, monkeypa
     assert "project summary" in subheaders       # Project Summary rendered
     assert "low temperature" not in page
     labels = {m.label for m in at.metric}
-    assert {"Mode", "Average risk", "Total readings"} <= labels
+    assert {"Average risk", "Total readings"} <= labels
+    assert any("demo mode" in c.value and "20/20 nodes" in c.value for c in at.caption)
     # Air quality reads as the UK index with Defra's band word and health advice.
     assert {"Air quality (UK index)", "Avg temp / highest air quality index"} <= labels
     assert any(" of 10 (" in str(m.value) for m in at.metric if m.label == "Air quality (UK index)")
@@ -114,13 +114,12 @@ def test_recent_alerts_are_limited_and_playbooks_grouped(detector):
     assert len(overview.expander) == 2
 
 
-@pytest.mark.parametrize("offline", [True, False])
-def test_dashboard_renders_with_accessibility_and_data(detector, offline):
+def test_dashboard_renders_with_accessibility_and_data(detector):
     insert_readings(SimulatedAdapter(demo=True).read_all("flood", tick=0.0))
     for risk in compute_all(get_latest_readings_per_node(), detector):
         insert_risk_score(risk)
 
-    at = _render(cb_safe=True, large_text=True, offline_map=offline)
+    at = _render(cb_safe=True, large_text=True)
     assert not at.exception, [e.message for e in at.exception]
     assert at.checkbox(key="cb_safe").value
     assert at.checkbox(key="large_text").value
@@ -132,12 +131,9 @@ def test_dashboard_renders_with_accessibility_and_data(detector, offline):
 
     palette = PALETTES["colour-blind safe"]
     figures = [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
-    map_figure = figures[0]
-    if offline:
-        markers = next(t for t in map_figure["data"] if t.get("mode") == "markers+text")
-        assert markers["marker"]["colorscale"] == band_scale(palette)
-    else:
-        assert map_figure["layout"]["coloraxis"]["colorscale"] == band_scale(palette)
+    live_map = next(m.value for m in at.tabs[0].markdown if "mesh-map" in m.value)
+    assert f"fill:{palette['CRITICAL']}" in live_map
+    assert PALETTES["standard"]["CRITICAL"] not in live_map
     # Node Detail also has bars for sensor factors, which are not risk bands.
     risk_chart = next(fig for fig in figures if fig["layout"].get("xaxis", {}).get(
         "title", {}).get("text") == "Risk score (0–100)")

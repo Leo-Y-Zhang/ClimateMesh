@@ -663,7 +663,6 @@ def test_the_pages_show_it(leaf, detector):
         path = Path(__file__).resolve().parents[1] / "dashboard" / name
         at = AppTest.from_file(str(path), default_timeout=120)
         at.session_state["auto_refresh"] = False
-        at.session_state["offline_map"] = True
         for key, value in query.items():
             at.query_params[key] = value
         at.run()

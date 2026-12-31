@@ -172,3 +172,30 @@ def corroboration_line(corroboration: str, agreeing: int, neighbours: int) -> st
                 f"{'lies' if neighbours == 1 else 'lie'} within 6 km, so the mesh has "
                 "no second opinion to offer here.")
     return ""
+
+
+# What the first screen calls each kind of alert (backend/risk_engine.py, alert_type_for).
+_HEADLINES = {"flood": "flood risk at {}", "heatwave": "dangerous heat at {}",
+              "smog": "unhealthy air at {}", "storm": "storm risk at {}",
+              "cold": "dangerous cold at {}", "sensor-check": "check the sensor at {}"}
+
+
+def headline(alert_type: str, place: str) -> str:
+    """The alert in a few words: ``flood risk at Regent's Canal``."""
+    return _HEADLINES.get(str(alert_type), "high risk at {}").format(place)
+
+
+def measured_line(rows: list[dict]) -> str:
+    """What was measured and what was not, counted from the rows on the screen."""
+    kinds = (("hardware", "from a physical sensor"), ("api", "from the live weather feed"),
+             ("archive", "recorded"))
+    sources = [str(r.get("source")) for r in rows]
+    real = [(sources.count(key), words) for key, words in kinds if key in sources]
+    simulated = sum(s in ("demo", "simulation") for s in sources)
+    unknown = len(sources) - simulated - sum(n for n, _ in real)
+    if not real and not unknown:
+        return (f"All {len(sources)} readings are simulated. Nothing on this screen was measured."
+                if sources else "No readings yet.")
+    parts = real + [(simulated, "simulated"), (unknown, "of unknown origin")]
+    listed = ", ".join(f"{n} {words}" for n, words in parts if n)
+    return f"{len(sources)} readings: {listed}."

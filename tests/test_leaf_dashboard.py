@@ -121,7 +121,6 @@ def _render(at_tab=5):
 
     at = AppTest.from_file(str(APP), default_timeout=120)
     at.session_state["auto_refresh"] = False
-    at.session_state["offline_map"] = True
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     return at

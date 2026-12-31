@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 
 from dashboard.badges import source_quality_badges_html
+from dashboard.risk_map import risk_map
 from scripts.fetch_history import EVENTS
 from simulation.replay_io import read_json
 
@@ -43,7 +43,7 @@ for event, (start, end, title) in EVENTS.items():
                            "weather, estimated rainfall-to-water proxy; retrospective, not field validation.")
 
 
-def render_real_events(scatter_map, colours):
+def render_real_events(colours):
     st.subheader("Real events — recorded hourly replay")
     event = st.selectbox("Recorded event", list(CAPTIONS))
     variants = ("grid", "gauges") if event.startswith("flood") else ("grid",)
@@ -60,10 +60,8 @@ def render_real_events(scatter_map, colours):
     i = st.slider("Recorded hour (Europe/London)", 0, len(payload["per_hour"]) - 1, 0)
     step = payload["per_hour"][i]
     st.write(step["hour"])
-    frame = pd.DataFrame(step["nodes"])
-    frame["size"] = frame["score"].clip(lower=8)
-    st.plotly_chart(scatter_map(frame, offline=True, colours=colours), use_container_width=True, theme=None,
-                    key=f"recorded-map-{event}-{variant}-{i}")
+    st.markdown(risk_map(step["nodes"], colours, summary=f"Recorded risk at {step['hour']}"),
+                unsafe_allow_html=True)
     st.caption(payload["clock_policy"])
     figure_name = (f"{event}-hero.png" if event.startswith("flood") else
                    "calibration-before-after.png" if event.startswith("holdout") else f"{event}.png")

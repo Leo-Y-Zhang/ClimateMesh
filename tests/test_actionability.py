@@ -11,13 +11,16 @@ knowing which tab to open.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from html import escape
 from pathlib import Path
 
 import pytest
 
 from backend.playbooks import PLAYBOOKS, playbook_for
 from backend.risk_engine import HAZARDS, compute_all
-from dashboard.formatting import age_phrase, corroboration_line, node_name
+from dashboard.formatting import (
+    age_phrase, corroboration_line, headline, measured_line, node_name,
+)
 from data.database import (
     get_latest_readings_per_node, get_risk_scores, insert_alert, insert_readings,
     insert_risk_score, record_run_start,
@@ -53,7 +56,6 @@ def _render():
 
     at = AppTest.from_file(str(APP), default_timeout=120)
     at.session_state["auto_refresh"] = False
-    at.session_state["offline_map"] = True
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     return at
@@ -136,20 +138,45 @@ def test_the_header_names_the_highest_risk_node_and_its_band():
     """The top of the page must answer "how bad is it, and where?"."""
     _seed("flood")
     at = _render()
-    worst = next((m for m in at.metric
-                  if str(m.label).startswith("Highest risk")), None)
-    assert worst is not None, [m.label for m in at.metric]
-    assert "/100" in worst.label
-    assert any(band in worst.label
-               for band in ("SAFE", "MODERATE", "WARNING", "CRITICAL")), worst.label
+    worst = next(m.value for m in at.markdown if "Act now: " in m.value)
+    assert "100/100" in worst and "CRITICAL" in worst
+    assert "Digital Twin (Demo)" in worst          # the message carries its own source
     # It must name a node that really is at the top score. Four nodes tie at
     # 100/100 in the flood frame, so pinning one of them would pin a tie-break,
-    # not the behaviour; what matters is that the header and the Act-now panel
-    # below it never name different nodes (see test_audit_regressions.py).
+    # not the behaviour; what matters is that the message and the ring on the
+    # map never name different nodes (see test_audit_regressions.py).
     top_score = max(r["score"] for r in get_risk_scores())
     named = {node_name(r["node_id"]) for r in get_risk_scores()
              if r["score"] == top_score}
-    assert worst.value in named, (worst.value, named)
+    assert any(f"flood risk at {escape(name)}</p>" in worst for name in named), (worst, named)
+
+
+def test_the_first_line_says_that_nothing_was_measured():
+    _seed("flood")
+    at = _render()
+    assert at.markdown[0].value.startswith(
+        "**All 20 readings are simulated. Nothing on this screen was measured.**")
+
+
+@pytest.mark.parametrize("sources, line", [
+    ([], "No readings yet."),
+    (["demo"] * 3, "All 3 readings are simulated. Nothing on this screen was measured."),
+    (["hardware"] + ["simulation"] * 19, "20 readings: 1 from a physical sensor, 19 simulated."),
+    (["api"] * 20, "20 readings: 20 from the live weather feed."),
+    (["hardware", "api", "archive", "demo", "typo"],
+     "5 readings: 1 from a physical sensor, 1 from the live weather feed, 1 recorded, "
+     "1 simulated, 1 of unknown origin."),
+])
+def test_measured_line_counts_the_rows_and_never_rounds_up(sources, line):
+    assert measured_line([{"source": s} for s in sources]) == line
+
+
+def test_every_alert_type_has_its_own_headline():
+    lines = {kind: headline(kind, "Camden") for kind in PLAYBOOKS}
+    assert len(set(lines.values())) == len(lines)
+    assert all(line.endswith("at Camden") for line in lines.values())
+    assert headline("sensor-check", "Camden") == "check the sensor at Camden"
+    assert headline(None, "Camden") == "high risk at Camden"
 
 
 # --- the reader can tell how old the data is ------------------------------

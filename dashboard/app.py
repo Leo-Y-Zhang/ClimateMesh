@@ -13,6 +13,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -25,19 +26,20 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from backend.playbooks import playbook_for
 from backend.risk_engine import alert_type_for
 from dashboard.accessibility import (
-    PALETTES, band_scale, read_aloud_html, sms_alert, spoken_summary,
+    PALETTES, read_aloud_html, sms_alert, spoken_summary,
 )
 from dashboard.formatting import (
-    age_phrase, age_seconds, corroboration_line, name_list, no_reading_line,
+    age_phrase, age_seconds, corroboration_line, headline, measured_line, name_list,
+    no_reading_line,
     node_name as _node_name,
     NO_READING, UNREAD, score_text, shown_band, shown_why, without_a_reading,
 )
 from dashboard.leaf_panel import leaf_panel, read_status as read_leaf_status
-from dashboard.offline_map import BAND_COLOURS, offline_map as _offline_map
 from dashboard.badges import (
     effective_source_from_readings, quality_badge_html, source_badge_html,
     source_label, sources_legend_html,
 )
+from dashboard.risk_map import BASEMAP, risk_map
 from dashboard.theme import ACCENT, band_html, configure_charts, dashboard_css
 from data.database import (
     get_alerts, get_latest_readings_per_node, get_latest_run_meta,
@@ -120,40 +122,41 @@ def _by_risk(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.sort_values(["score", "node_id"], ascending=[False, True], kind="stable")
 
 
-def _act_now(merged: pd.DataFrame, alerts: list[dict]) -> None:
-    """The answer to "so what do I do?", on the first screen rather than the third.
-
-    Every alert already carries an action playbook and the engine has always
-    stored one; until now nothing in the dashboard displayed it, so a reader
-    who found the red node still had nowhere to go.
-    """
+def _act_now(merged: pd.DataFrame) -> None:
+    """The one message of the first screen: where, how bad, what to do, and why."""
     acting = _by_risk(merged[merged["level"].isin(ACTING_LEVELS)])
-    if acting.empty and without_a_reading(merged.to_dict("records")):
-        st.info("No node with a good reading is at WARNING or CRITICAL.")
-        return
-    if acting.empty:
-        st.success("**Nothing to act on.** No node is at WARNING or CRITICAL. "
-                   "The map below shows the current score at every node.")
-        return
     panel = st.container(border=True)
+    if acting.empty:
+        highest = _by_risk(merged).iloc[0]
+        if without_a_reading(merged.to_dict("records")):
+            panel.info("No node with a good reading is at WARNING or CRITICAL.")
+        else:
+            panel.success("**Nothing to act on.** No node is at WARNING or CRITICAL.")
+        panel.markdown(
+            f"Highest risk: {_node_name(highest['node_id'])}, {score_text(highest['score'])} "
+            f"{band_html(highest['shown'], colours)}", unsafe_allow_html=True)
+        return
     top = acting.iloc[0]
-    node_id = top["node_id"]
     # Derived from the risk row, never from the alert log: the log is the newest
     # 40 rows, so a storm elsewhere used to push this node's sensor-check out of
     # the window and the panel fell back to the hazard it had just damped.
     hazard = alert_type_for(top)
     panel.markdown(
-        f"**Act now — {_node_name(node_id)} · {score_text(top['score'])}** "
-        f"{band_html(top['shown'], colours)} · {hazard}", unsafe_allow_html=True)
-    if top.get("explanation"):
-        panel.markdown(f"**Why:** {shown_why(top)}")
+        '<p class="act-title" role="heading" aria-level="2">Act now: '
+        f"{escape(headline(hazard, _node_name(top['node_id'])))}</p>"
+        f'<p class="act-score">{score_text(top["score"])} {band_html(top["shown"], colours)}</p>'
+        f'<p class="act-source">{source_badge_html(top["source"])}'
+        f"{quality_badge_html(top['quality_flag'])}</p>",
+        unsafe_allow_html=True)
     note = _corroboration_line(top)
     if note:
         panel.markdown(note)
     steps = playbook_for(hazard)
     if steps:
         panel.markdown("**What to do**\n\n"
-                    + "\n".join(f"{i}. {step}" for i, step in enumerate(steps, 1)))
+                       + "\n".join(f"{i}. {step}" for i, step in enumerate(steps, 1)))
+    if top.get("explanation"):
+        panel.markdown(f"**Why:** {shown_why(top)}")
     others = acting.iloc[1:]
     if not others.empty:
         names = ", ".join(
@@ -161,45 +164,7 @@ def _act_now(merged: pd.DataFrame, alerts: list[dict]) -> None:
             f"{r['shown']})" for _, r in others.head(5).iterrows())
         more = "" if len(others) <= 5 else f", and {len(others) - 5} more"
         panel.caption(f"Also above the action threshold: {names}{more}. "
-                      "Open **Node Detail** for any node's full breakdown.")
-
-
-def _scatter_map(df: pd.DataFrame, offline: bool = False,
-                 colours: dict[str, str] | None = None):
-    """Build a risk-coloured map, tolerating both old and new plotly APIs.
-
-    ``offline=True`` returns the tile-free labelled map from
-    :func:`dashboard.offline_map.offline_map`, so the map works with no
-    internet at all (the street-map tiles are the only part of the dashboard
-    that ever needs a connection).
-    """
-    colours = BAND_COLOURS if colours is None else colours
-    if offline:
-        return _offline_map(df, colours=colours)
-    df = df.assign(shown=list(map(shown_band, df["level"], df["quality_flag"])))
-    style = "carto-positron-nolabels"
-    common = dict(
-        lat="latitude", lon="longitude", color="score", size="size",
-        color_continuous_scale=band_scale(colours),
-        range_color=[0, 100], size_max=22, zoom=9,
-        center={"lat": 51.50, "lon": -0.11}, hover_name="node_name",
-        hover_data={"node_id": True, "shown": True, "quality_flag": True, "score": ":.0f",
-                    "dominant_hazard": True,
-                    "source": True, "latitude": False, "longitude": False, "size": False},
-        labels={"dominant_hazard": "main hazard", "shown": "band", "quality_flag": "data"},
-    )
-    try:  # plotly >= 5.24 (maplibre)
-        fig = px.scatter_map(df, map_style=style, **common)
-    except AttributeError:  # older plotly (mapbox)
-        fig = px.scatter_mapbox(df, mapbox_style=style, **common)
-    grey = df[df["shown"] == NO_READING]
-    if not grey.empty:                # grey on top of the calm colour nobody measured
-        fig.add_trace(type(fig.data[0])(
-            lat=grey["latitude"], lon=grey["longitude"], mode="markers",
-            marker=dict(size=16, color="#697580"), hoverinfo="text", showlegend=False,
-            hovertext=[f"{n}: {NO_READING}" for n in grey["node_name"]]))
-    fig.update_layout(height=560, margin=dict(l=0, r=0, t=0, b=0))
-    return fig
+                      "**Node Detail** has the full breakdown of each.")
 
 
 # --- Load data ------------------------------------------------------------
@@ -238,70 +203,35 @@ if not readings_df.empty and not risks_df.empty:
     merged["score"] = merged["score"].fillna(0.0)
     merged["level"] = merged["level"].fillna(SAFE_UNSCORED)
     merged["shown"] = merged["shown"].fillna(SAFE_UNSCORED)
-    merged["size"] = merged["score"].clip(lower=8)
 
 sources_present = sorted(readings_df["source"].unique()) if not readings_df.empty else []
 mode = run_meta.get("mode", "simulation")
-configured_source = run_meta.get("source", "simulation")
 active_scenario = _active_scenario()
 
 # --- Header + mode banner -------------------------------------------------
 st.title("Climate Mesh")
-st.caption("Decentralised climate monitoring & AI-powered early-warning mesh — Greater London")
-
-banner = st.container()
-with banner:
-    c1, c2, c3, c4 = st.columns([2, 2, 2, 2])
-    c1.metric("Mode", mode.upper())
-    # The first question anyone with a building to look after asks is "how bad
-    # is it, and where?". The configured source is still reported, in the
-    # provenance line below, which reads it from the rows actually on screen.
-    # From `merged`, the same frame the map and the Act-now panel use, so the
-    # header can never name a node the panel below it does not.
-    if not merged.empty:
-        _worst = _by_risk(merged).iloc[0]
-        c2.metric(f"Highest risk · {score_text(_worst['score'])} {_worst['shown']}",
-                  _node_name(_worst["node_id"]))
+_scenario_label = SCENARIO_INFO.get(active_scenario, {}).get("label", active_scenario)
+_status = [f"{mode} mode", f"{len(readings_df)}/20 nodes"]
+if {"demo", "simulation"} & set(sources_present):
+    _status.insert(1, f"scenario: {_scenario_label}")
+if not readings_df.empty:
+    _newest = max(readings_df["timestamp"], default=None)
+    _age = age_seconds(_newest) if _newest else None
+    if _age is not None:
+        _status.append(f"readings updated **{_local_hms(_newest)}** ({age_phrase(_age)})")
+    st.markdown(f"**{measured_line(readings)}** "
+                + sources_legend_html(sources_present)
+                + "".join(quality_badge_html(q)
+                          for q in sorted(readings_df["quality_flag"].unique())),
+                unsafe_allow_html=True)
+    if _age is not None and _age > 120:
+        st.warning(" · ".join(_status) + " — this is older than two minutes. Check the "
+                   "engine (`run.py`) is still running before acting on it.")
     else:
-        c2.metric("Highest risk", "—")
-    c3.metric("Active scenario", active_scenario.upper())
-    c4.metric("Nodes online", f"{len(readings_df)}/20" if not readings_df.empty else "0/20")
-    if not readings_df.empty:
-        _newest = max(readings_df["timestamp"], default=None)
-        _age = age_seconds(_newest) if _newest else None
-        if _age is not None:
-            _line = (f"Configured source: `{configured_source}` · readings updated "
-                     f"**{_local_hms(_newest)}** ({age_phrase(_age)})")
-            if _age > 120:
-                st.warning(_line + " — this is older than two minutes. Check the "
-                           "engine (`run.py`) is still running before acting on it.")
-            else:
-                st.caption(_line)
+        st.caption(" · ".join(_status))
     _quiet = no_reading_line(readings)
     if _quiet:
         st.warning(_quiet)
-    if sources_present:
-        quality_present = (sorted(readings_df["quality_flag"].unique())
-                           if not readings_df.empty else [])
-        st.markdown(
-            "**Sources:** " + sources_legend_html(sources_present)
-            + " · **Quality:** " + "".join(quality_badge_html(q) for q in quality_present),
-            unsafe_allow_html=True)
-        st.caption("Sources distinguish physical readings, live API data, deterministic "
-                   "demo data, generated simulation and recorded archives. "
-                   "Quality: ok, estimated (including proxies), stale or missing.")
-
-if not merged.empty:
-    components.html(read_aloud_html(spoken_summary(merged.to_dict("records"))), height=70)
-    with st.expander("Text-message alert (preview)"):
-        acting = _by_risk(merged[merged["level"].isin(ACTING_LEVELS)])
-        if not acting.empty:
-            message = sms_alert(acting.iloc[0].to_dict())
-            st.code(message, language=None, wrap_lines=True)
-            st.caption(f"{len(message)} characters out of 160.")
-        else:
-            st.write("No place currently needs an alert.")
-        st.caption("Nothing is sent. This previews what a receptionist's phone would get.")
 
 if readings_df.empty:
     st.warning("No data yet. Start the engine in another terminal:  "
@@ -310,16 +240,15 @@ if readings_df.empty:
 # --- Sidebar --------------------------------------------------------------
 with st.sidebar:
     st.header("Scenario controls")
-    st.caption("Scenario deltas apply in **simulation / demo** modes only. In "
-               "**api / hardware** modes the dashboard shows live values "
-               "unmodified — the scenario is recorded as a label, not applied "
-               "as a delta, and real values are never replaced with invented ones.")
     cols = st.columns(2)
     for i, sc in enumerate(SCENARIOS):
         if cols[i % 2].button(SCENARIO_INFO[sc]["label"], use_container_width=True,
                               type="primary" if sc == active_scenario else "secondary"):
             _write_scenario(sc)
             st.rerun()
+    st.caption(f"**{SCENARIO_INFO[active_scenario]['label']}:** "
+               f"{SCENARIO_INFO[active_scenario]['blurb']} A scenario changes simulated "
+               "values only, never a live or a measured one.")
     st.divider()
     st.header("Nodes")
     if not risks_df.empty:
@@ -346,12 +275,6 @@ with st.sidebar:
     cb_safe = st.checkbox("Colour-blind safe colours", value=False, key="cb_safe")
     large_text = st.checkbox("Larger text", value=False, key="large_text")
     colours = PALETTES["colour-blind safe" if cb_safe else "standard"]
-    # On by default: a Pi in the field usually has no internet, and the tiled
-    # map then draws an empty rectangle with nothing to say why.
-    offline_map = st.checkbox("Offline basemap (no map tiles)", value=True, key="offline_map",
-                              help="Draws the 20 labelled nodes, the mesh links between them and "
-                                   "the main waterways with no internet. Untick for street tiles "
-                                   "when the Pi is online.")
     refresh = st.checkbox("Auto-refresh (2s)", value=True, key="auto_refresh")
     st.caption("Climate Mesh · honest by design")
 
@@ -366,28 +289,30 @@ tabs = st.tabs([
 
 # === LIVE MAP =============================================================
 with tabs[0]:
-    info = SCENARIO_INFO.get(active_scenario, {})
-    st.subheader(f"Live risk map — scenario: {info.get('label', active_scenario)}")
-    if info.get("blurb"):
-        st.caption(info["blurb"])
     if not merged.empty:
-        _act_now(merged, alerts)
-        st.markdown("**Provenance of mapped nodes:** "
-                    + sources_legend_html(sorted(merged["source"].unique())),
-                    unsafe_allow_html=True)
-        # A key that changes with the scenario/basemap remounts the chart, so the
-        # WebGL map is drawn fresh instead of patched in place (an in-place
-        # update after a scenario switch can leave the map canvas blank).
-        st.plotly_chart(_scatter_map(merged, offline=offline_map, colours=colours),
-                        use_container_width=True, theme=None,
-                        key=f"live-map-{active_scenario}-{'offline' if offline_map else 'tiles'}")
-        palette_key = ("blue SAFE, yellow MODERATE, vermilion WARNING, black CRITICAL"
-                       if cb_safe else "green safe → red critical")
-        st.caption(f"Marker colour = risk band, size = risk score ({palette_key}); "
-                   "grey or a question mark = no good reading now. "
-                   "Hover a node to see its name and data source. Street tiles need "
-                   "internet; the **Offline basemap** in the sidebar (on by default) needs "
-                   "no connection and also draws the mesh links between neighbours.")
+        _rows = merged.to_dict("records")
+        _acting = _by_risk(merged[merged["level"].isin(ACTING_LEVELS)])
+        _focus = None if _acting.empty else _acting.iloc[0]["node_id"]
+        map_side, message_side = st.columns([2, 1], gap="medium")
+        with map_side:
+            st.markdown(risk_map(_rows, colours, _focus, spoken_summary(_rows)),
+                        unsafe_allow_html=True)
+            st.caption("Point at a place for its score, main hazard, source and data quality. "
+                       "The places are landmarks chosen for illustration, not deployed sensors. "
+                       f"{BASEMAP['credit']}.")
+        with message_side:
+            _act_now(merged)
+        aloud, message = st.columns([1, 2], gap="medium")
+        with aloud:
+            components.html(read_aloud_html(spoken_summary(_rows)), height=70)
+        with message, st.expander("Text-message alert (preview)"):
+            if _acting.empty:
+                st.write("No place currently needs an alert.")
+            else:
+                _sms = sms_alert(_acting.iloc[0].to_dict())
+                st.code(_sms, language=None, wrap_lines=True)
+                st.caption(f"{len(_sms)} characters out of 160.")
+            st.caption("Nothing is sent. This previews what a receptionist's phone would get.")
     else:
         st.info("Map appears once the engine is running.")
 
@@ -399,7 +324,7 @@ with tabs[1]:
         # "Active" = nodes currently at WARNING or CRITICAL, not a count of the
         # alert log (which grows every cooldown window while a scenario runs).
         active_alerts = int(risks_df["level"].isin(["WARNING", "CRITICAL"]).sum())
-        m1, m2, m3, m4 = st.columns(4)
+        m1, m2, m3, m4 = st.columns([11, 13, 9, 17])       # the last one is a long value
         m1.metric("Average risk", f"{avg_risk:.1f}/100")
         m2.metric(f"Highest-risk node · {highest['score']:.0f}/100",
                   _node_name(highest["node_id"]))
@@ -749,7 +674,7 @@ with tabs[6]:
 # === REAL EVENTS ==========================================================
 with tabs[7]:
     from dashboard.real_events import render_real_events
-    render_real_events(_scatter_map, colours)
+    render_real_events(colours)
 
 # --- Auto-refresh ---------------------------------------------------------
 if refresh:

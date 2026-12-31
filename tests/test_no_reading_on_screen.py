@@ -8,14 +8,10 @@ import json
 import re
 from pathlib import Path
 
-import pandas as pd
-import plotly.express as px
 import pytest
 
 import run
-from dashboard import formatting
-from dashboard.accessibility import band_scale, sms_alert, spoken_summary
-from dashboard.offline_map import BAND_COLOURS, offline_map
+from dashboard.accessibility import sms_alert, spoken_summary
 from data.database import get_latest_readings_per_node, get_risk_scores
 from scripts import export_evidence
 from sensors.simulated_adapter import SimulatedAdapter
@@ -75,11 +71,12 @@ def test_a_calm_score_without_a_reading_is_nowhere_called_safe(detector, quality
 
 
 def test_the_map_and_the_bars_mark_a_place_without_a_reading(detector):
-    drawn = traces(page(detector, "missing", 1.0))
-    points = [p for t in drawn if "source:" in str(t.get("hovertemplate"))
-              and "main hazard" in t["hovertemplate"] for p in t["customdata"]
-              if NODE in p and "archive" not in p]          # the replay of old events is not now
-    assert points and all("NO READING" in p and "missing" in p and "SAFE" not in p for p in points)
+    at = page(detector, "missing", 1.0)
+    drawn = traces(at)
+    live_map = next(m.value for m in at.tabs[0].markdown if "mesh-map" in m.value)
+    card = next(c for c in live_map.split('<g class="tip">')[1:] if "Regent" in c)
+    assert "NO READING" in card and "data: missing" in card and "SAFE" not in card
+    assert "no good reading now" in live_map
     assert any(t.get("name") == "NO READING" for t in drawn)      # its own colour in the bars
 
 
@@ -94,7 +91,7 @@ def test_a_high_score_without_a_reading_keeps_its_level_and_says_so(detector, qu
     assert list(row[row["Node"].str.contains("Regent")]["Band"]) == [shown]
     metrics = {m.label: m.value for m in at.metric}
     assert (metrics["WARNING nodes"], metrics["NO READING nodes"]) == ("1", "0")
-    assert any(shown in label for label in metrics)               # the highest risk, at the top
+    assert any("Act now" in m.value and shown in m.value for m in at.tabs[0].markdown)
     alert = table(at, "Message").iloc[0]
     assert (alert["Source"], alert["Data"]) == ("Twin", quality)
 
@@ -104,27 +101,7 @@ def test_good_readings_are_shown_as_before(detector):
     metrics = {m.label: m.value for m in at.metric}
     assert (metrics["SAFE nodes"], metrics["NO READING nodes"]) == ("20", "0")
     assert "Risk score" in metrics and "conditions normal" in words(at, "markdown")
-    assert not any(t.get("name") == "no good reading" for t in traces(at))
-
-
-@pytest.mark.parametrize("offline", [True, False])
-def test_both_maps_put_grey_over_a_calm_colour_nobody_measured(offline):
-    frame = pd.DataFrame([dict(r, score=0.0, level="SAFE", dominant_hazard="risk", size=8,
-                               quality_flag="missing" if r["node_id"] == NODE else "ok")
-                          for r in SimulatedAdapter(demo=True).read_all("normal", 0.0)])
-    if offline:
-        last = offline_map(frame).data[-1]
-        assert len(last.x) == 1
-    else:                             # the function alone: importing app.py would draw the page
-        source = APP.read_text(encoding="utf-8")
-        start = source.index("def _scatter_map(")
-        scope = {**vars(formatting), "px": px, "pd": pd, "BAND_COLOURS": BAND_COLOURS,
-                 "band_scale": band_scale}
-        exec("from __future__ import annotations\n"
-             + source[start:source.index("\n# --- Load data", start)], scope)
-        last = scope["_scatter_map"](frame).data[-1]
-        assert len(last.lat) == 1
-    assert "#697580" in str(last.marker.color)
+    assert not any("no good reading now" in m.value for m in at.tabs[0].markdown)
 
 
 def test_the_spoken_text_and_the_text_message_say_that_the_data_is_old(detector):
