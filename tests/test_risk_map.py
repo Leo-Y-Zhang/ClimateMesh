@@ -176,6 +176,20 @@ def test_a_place_that_is_not_in_the_rows_at_all_does_not_vanish_from_the_map():
     assert picture.count("source: Digital Twin (Demo)") == 2      # no source is claimed for the rest
 
 
+def test_a_place_without_a_score_yet_is_a_question_mark_and_shows_no_nan():
+    """The page joins readings and scores: a place that is not scored yet holds "not a number"."""
+    page = rows(2.0)
+    page[0].update(score=0.0, level="\u2014", dominant_hazard=float("nan"))
+    picture = rm.risk_map(page)
+    here = place(picture, ALL[0])
+    assert "?" in words(here) and rm.UNKNOWN in fill(here)
+    card = next(words(g) for g in drawing(picture).iter("g")
+                if g.get("class") == "tip" and "Thames Barrier" in words(g))
+    assert card[1:3] == ["no score yet", "main hazard: none"]
+    assert "? no score yet" in picture and "nan" not in picture
+    assert "no score yet" not in rm.risk_map(rows(2.0))
+
+
 def test_a_high_place_that_went_quiet_keeps_its_level_and_says_that_it_is_old():
     unread = rows(90.0)
     unread[0]["quality_flag"] = "stale"

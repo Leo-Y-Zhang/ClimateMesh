@@ -45,7 +45,7 @@ not field measurements; the leaf node's
 [first bench readings](#leaf-node-raspberry-pi-pico-2-w) are the only check of a
 physical sensor here)*:
 
-- **1185/1185 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
+- **1260/1260 automated tests pass** on Python 3.11 (Linux, 31 December 2026). The project also provides CI for Python 3.11/3.13 and 64-bit Arm Linux, plus `python scripts/judge_validate.py`.
 - The demo tour (`python scripts/demo_tour.py`, a few seconds) discriminates
   correctly across scenarios: **normal stays SAFE** (avg risk 0.0, 0 alerts)
   while **flood escalates the right nodes** (Regent's Canal → CRITICAL
@@ -70,9 +70,10 @@ An 8-tab Streamlit dashboard reads the same SQLite database the engine writes:
 - **Live Map** — one message (where, how bad, what to do, why) beside a map of
   the 20 nodes, coloured by band and sized by risk score. A ring marks the place
   the message is about and strong links go to the neighbours that agree with it.
-  A place without a good reading is a question mark on grey, never green. The map
-  is drawn in the page itself, on official outlines, so it needs no internet and
-  asks no map service.
+  A place without a good reading has a question mark, on grey, never on green; if
+  its last level was high it keeps that colour, marked as old. The map is drawn in
+  the page itself, on official outlines, so it needs no internet and asks no map
+  service. Streamlit's usage reports are switched off as well.
 - **Network Overview** — average risk, highest-risk node, active alerts, and
   risk-by-node / risk-distribution charts.
 - **Node Detail** — one node's readings, its six risk sub-scores, and a
@@ -294,6 +295,11 @@ ssh -L 8501:localhost:8501 pi@<host>
 ```
 
 then open <http://localhost:8501> on the laptop.
+
+If a page says that the database cannot be read, a power cut or a worn card has
+damaged the file. Stop the engine, delete `data/climate_mesh.db` and start the
+engine again; the page comes back by itself. Only the stored readings are lost,
+and they are kept for half an hour anyway.
 
 ## Street display on the Pi
 

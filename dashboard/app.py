@@ -13,7 +13,7 @@ import json
 import os
 import sqlite3
 import sys
-import time
+from contextlib import contextmanager
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -32,10 +32,11 @@ from dashboard.accessibility import (
     PALETTES, read_aloud_html, sms_alert, spoken_summary,
 )
 from dashboard.formatting import (
-    age_phrase, age_seconds, corroboration_line, headline, measured_line, name_list,
-    no_reading_line,
+    age_phrase, age_seconds, corroboration_line, database_trouble, headline, mark_old,
+    measured_line, name_list, no_reading_line,
     node_name as _node_name,
-    NO_READING, UNREAD, score_text, shown_band, shown_why, without_a_reading,
+    NO_READING, OLD_AFTER_S, UNREAD, score_text, shown_band, shown_why, without_a_reading,
+    without_an_answer,
 )
 from dashboard.leaf_panel import leaf_panel, read_status as read_leaf_status
 from dashboard.badges import (
@@ -45,10 +46,10 @@ from dashboard.badges import (
 from dashboard.risk_map import BASEMAP, risk_map
 from dashboard.theme import ACCENT, band_html, configure_charts, dashboard_css
 from data.database import (
-    DB_PATH, get_alerts, get_latest_readings_per_node, get_latest_run_meta,
+    DB_PATH, close, count_rows, get_alerts, get_latest_readings_per_node, get_latest_run_meta,
     get_node_history, get_risk_scores, init_db,
 )
-from data.quality import origin_at
+from data.quality import check_database, origin_at
 from sensors import daqi
 from sensors.hardware_status import detect
 from simulation.scenarios import SCENARIO_INFO, SCENARIOS
@@ -57,16 +58,6 @@ DEMO_CONTROL_PATH = Path(__file__).parent.parent / "data" / "demo_control.json"
 
 st.set_page_config(page_title="Climate Mesh", layout="wide")
 configure_charts()
-try:
-    init_db()
-except sqlite3.DatabaseError as problem:
-    # A locked database passes by itself; a damaged file (a power cut, a full card) does not.
-    if isinstance(problem, sqlite3.OperationalError):
-        raise
-    _name = Path(os.environ.get("CLIMATE_MESH_DB", DB_PATH)).name
-    st.error(f"**The database cannot be read.** Stop the engine, delete `{_name}` in the data "
-             "folder and start the engine again. Its stored readings are lost, nothing else.")
-    st.stop()
 
 # Compact source names for the narrow sidebar table; the full labels are in
 # the badges above the tabs.
@@ -76,6 +67,47 @@ SHORT_SOURCE = {"hardware": "Sensor", "api": "API", "demo": "Twin",
 ACTING_LEVELS = ("WARNING", "CRITICAL")
 # Shown for a node whose reading has arrived but whose risk row has not.
 SAFE_UNSCORED = "—"
+
+
+def _come_back(seconds: int = 2) -> None:
+    """Let the browser ask for the page again after so many seconds.
+
+    Streamlit takes what an earlier run drew off the screen only when a run ends.
+    With "sleep, then rerun" none ever did, and an old "all clear" could stay
+    below the words that the database is damaged. A new run of the page cancels
+    what was asked before it.
+    """
+    if not st.session_state["auto_refresh"]:
+        return
+    asked: list[bool] = []
+
+    @st.fragment(run_every=seconds)
+    def again() -> None:
+        if asked:                  # the first call is part of this run
+            st.rerun()
+        asked.append(True)
+    again()
+
+
+@contextmanager
+def _database():
+    """Read the database in here; when that fails, the page ends with what to do about it.
+
+    Every read comes before anything is drawn. The page is drawn from top to
+    bottom, so one that fails further down would leave "all clear" standing above it.
+    """
+    try:
+        yield
+    except (sqlite3.Error, UnicodeError) as problem:
+        close()                    # an open file cannot be deleted on Windows
+        st.error("**{}** {}".format(*database_trouble(
+            problem, Path(os.environ.get("CLIMATE_MESH_DB", DB_PATH)).name)))
+        # What the reader chose is not drawn now, and Streamlit forgets what is not drawn.
+        st.session_state["chosen"] = {
+            key: st.session_state[key] for key in
+            ("cb_safe", "large_text", "auto_refresh", "node_detail") if key in st.session_state}
+        _come_back()
+        st.stop()
 
 
 def _write_scenario(scenario: str) -> None:
@@ -97,7 +129,7 @@ def _active_scenario() -> str:
                 scenario = control.get("scenario")
                 if isinstance(scenario, str) and scenario in SCENARIOS:
                     return scenario
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError):      # no JSON, no text at all, or no file to read
         pass
     return "normal"
 
@@ -140,7 +172,7 @@ def _act_now(merged: pd.DataFrame) -> None:
     panel = st.container(border=True)
     if acting.empty:
         highest = _by_risk(merged).iloc[0]
-        if without_a_reading(merged.to_dict("records")) or len(merged) < len(NODES):
+        if without_an_answer(merged.to_dict("records")):
             panel.info("No node with a good reading is at WARNING or CRITICAL.")
         else:
             panel.success("**Nothing to act on.** No node is at WARNING or CRITICAL.")
@@ -149,9 +181,9 @@ def _act_now(merged: pd.DataFrame) -> None:
             f"{band_html(highest['shown'], colours)}", unsafe_allow_html=True)
         return
     top = acting.iloc[0]
-    # Derived from the risk row, never from the alert log: the log is the newest
-    # 40 rows, so a storm elsewhere used to push this node's sensor-check out of
-    # the window and the panel fell back to the hazard it had just damped.
+    # Derived from the risk row, never from the alert log: the log is only the
+    # newest rows, so a storm elsewhere used to push this node's sensor-check out
+    # of the window and the panel fell back to the hazard it had just damped.
     hazard = alert_type_for(top)
     panel.markdown(
         '<p class="act-title" role="heading" aria-level="2">Act now: '
@@ -180,10 +212,25 @@ def _act_now(merged: pd.DataFrame) -> None:
 
 
 # --- Load data ------------------------------------------------------------
-readings = get_latest_readings_per_node()
-risks = get_risk_scores()
-alerts = get_alerts(limit=40)
-run_meta = get_latest_run_meta() or {}
+for _key, _value in st.session_state.pop("chosen", {}).items():
+    st.session_state[_key] = _value
+st.session_state.setdefault("auto_refresh", True)
+# Set before anything can break: a page that stops half way down must look again too,
+# or the "all clear" at its top would stand there while the water rises.
+_come_back(10)
+with _database():
+    init_db()
+    check_database()
+    readings = get_latest_readings_per_node()
+    risks = get_risk_scores()
+    alerts = [dict(a, data=origin_at(a["node_id"], a["timestamp"])["quality_flag"])
+              for a in get_alerts(limit=12)]
+    run_meta = get_latest_run_meta() or {}
+    stored = {table: count_rows(table) for table in ("sensor_readings", "risk_scores", "alerts")}
+readings = mark_old(readings, risks)
+# A place without any row is listed too: nobody speaks for it.
+_absent = [{"node_id": n["node_id"], "quality_flag": "missing"} for n in NODES
+           if n["node_id"] not in {r["node_id"] for r in readings}]
 # The Pico 2 W leaf node's latest poll, written by the engine (docs/leaf_node.md).
 leaf_status = read_leaf_status()
 leaf_node_id = (leaf_status or {}).get("node_id")
@@ -216,6 +263,16 @@ if not readings_df.empty and not risks_df.empty:
     merged["level"] = merged["level"].fillna(SAFE_UNSCORED)
     merged["shown"] = merged["shown"].fillna(SAFE_UNSCORED)
 
+# The place that Node Detail shows: the reader's choice, at the first look the worst one.
+history: list[dict] = []
+if not readings_df.empty:
+    _choices = sorted(readings_df["node_id"])
+    if st.session_state.get("node_detail") not in _choices:
+        st.session_state["node_detail"] = (_by_risk(merged).iloc[0]["node_id"]
+                                           if not merged.empty else _choices[0])
+    with _database():
+        history = get_node_history(st.session_state["node_detail"], minutes=10)
+
 sources_present = sorted(readings_df["source"].unique()) if not readings_df.empty else []
 mode = run_meta.get("mode", "simulation")
 active_scenario = _active_scenario()
@@ -223,7 +280,9 @@ active_scenario = _active_scenario()
 # --- Header + mode banner -------------------------------------------------
 st.title("Climate Mesh")
 _scenario_label = SCENARIO_INFO.get(active_scenario, {}).get("label", active_scenario)
-_status = [f"{mode} mode", f"{len(readings_df)}/20 nodes"]
+_good = len(readings) - len(without_a_reading(readings))
+_status = [f"{mode} mode",
+           f"{_good}/{len(NODES)} nodes" + ("" if _good == len(NODES) else " with a good reading")]
 if {"demo", "simulation"} & set(sources_present):
     _status.insert(1, f"scenario: {_scenario_label}")
 if not readings_df.empty:
@@ -236,14 +295,14 @@ if not readings_df.empty:
                 + "".join(quality_badge_html(q)
                           for q in sorted(readings_df["quality_flag"].unique())),
                 unsafe_allow_html=True)
-    if _age is not None and _age > 120:
+    if _age is not None and _age > OLD_AFTER_S:
         st.warning(" · ".join(_status) + " — this is older than two minutes. Check the "
                    "engine (`run.py`) is still running before acting on it.")
     else:
         st.caption(" · ".join(_status))
-    _quiet = no_reading_line(readings)
-    if _quiet:
-        st.warning(_quiet)
+        _quiet = no_reading_line([*readings, *_absent])
+        if _quiet:
+            st.warning(_quiet)
 
 if readings_df.empty:
     st.warning("No data yet. Start the engine in another terminal:  "
@@ -269,8 +328,7 @@ with st.sidebar:
         node_table = pd.DataFrame([
             {"Node": _node_name(row["node_id"]),
              "Score": int(float(row["score"])), "Band": row["shown"],
-             "Source": SHORT_SOURCE.get(_src_by_node.get(row["node_id"], "simulation"),
-                                        "Unknown")}
+             "Source": SHORT_SOURCE.get(_src_by_node.get(row["node_id"]), "Unknown")}
             for _, row in _by_risk(risks_df).iterrows()
         ])
         st.dataframe(node_table, hide_index=True, use_container_width=True,
@@ -287,7 +345,7 @@ with st.sidebar:
     cb_safe = st.checkbox("Colour-blind safe colours", value=False, key="cb_safe")
     large_text = st.checkbox("Larger text", value=False, key="large_text")
     colours = PALETTES["colour-blind safe" if cb_safe else "standard"]
-    refresh = st.checkbox("Auto-refresh (2s)", value=True, key="auto_refresh")
+    st.checkbox("Auto-refresh (2s)", key="auto_refresh")
     st.caption("Climate Mesh · honest by design")
 
 st.markdown(dashboard_css(large_text), unsafe_allow_html=True)
@@ -303,11 +361,12 @@ tabs = st.tabs([
 with tabs[0]:
     if not merged.empty:
         _rows = merged.to_dict("records")
+        _spoken = spoken_summary([*_rows, *_absent])
         _acting = _by_risk(merged[merged["level"].isin(ACTING_LEVELS)])
         _focus = None if _acting.empty else _acting.iloc[0]["node_id"]
         map_side, message_side = st.columns([2, 1], gap="medium")
         with map_side:
-            st.markdown(risk_map(_rows, colours, _focus, spoken_summary(_rows)),
+            st.markdown(risk_map(_rows, colours, _focus, _spoken),
                         unsafe_allow_html=True)
             st.caption("Point at a place for its score, main hazard, source and data quality. "
                        "The places are landmarks chosen for illustration, not deployed sensors. "
@@ -316,10 +375,11 @@ with tabs[0]:
             _act_now(merged)
         aloud, message = st.columns([1, 2], gap="medium")
         with aloud:
-            components.html(read_aloud_html(spoken_summary(_rows)), height=70)
+            components.html(read_aloud_html(_spoken), height=70)
         with message, st.expander("Text-message alert (preview)"):
             if _acting.empty:
-                st.write("No place currently needs an alert.")
+                st.write("No place with a good reading needs an alert."
+                         if without_an_answer(_rows) else "No place currently needs an alert.")
             else:
                 _sms = sms_alert(_acting.iloc[0].to_dict())
                 st.code(_sms, language=None, wrap_lines=True)
@@ -398,17 +458,15 @@ with tabs[1]:
 
         st.subheader("Recent alerts")
         if alerts:
-            recent = alerts[:12]
             st.dataframe(pd.DataFrame([
                 {"Time": _local_hms(a["timestamp"]), "Node": _node_name(a["node_id"]),
                  "Severity": a["severity"].upper(), "Type": a["alert_type"],
                  "Source": SHORT_SOURCE.get(a["source"], "Unknown"),
-                 "Data": origin_at(a["node_id"], a["timestamp"])["quality_flag"],
-                 "Message": a["message"]} for a in recent
+                 "Data": a["data"], "Message": a["message"]} for a in alerts
             ]), hide_index=True, use_container_width=True,
                 column_config={"Message": st.column_config.TextColumn(width="large")})
             st.caption("Action playbooks are grouped by alert type.")
-            for alert_type in dict.fromkeys(a["alert_type"] for a in recent):
+            for alert_type in dict.fromkeys(a["alert_type"] for a in alerts):
                 steps = playbook_for(alert_type)
                 with st.expander(f"What to do about this {alert_type} alert"):
                     if steps:
@@ -417,7 +475,7 @@ with tabs[1]:
                     else:
                         st.write("No playbook is available for this alert type.")
         else:
-            if _unread:
+            if without_an_answer(_rows):
                 st.info("No active alerts from the nodes with a good reading.")
             else:
                 st.success("No active alerts — all nodes within safe parameters.")
@@ -427,10 +485,6 @@ with tabs[1]:
 # === NODE DETAIL ==========================================================
 with tabs[2]:
     if not readings_df.empty:
-        _choices = sorted(readings_df["node_id"])
-        if st.session_state.get("node_detail") not in _choices:      # the first look: the worst
-            st.session_state["node_detail"] = (_by_risk(merged).iloc[0]["node_id"]
-                                               if not merged.empty else _choices[0])
         node_id = st.selectbox("Select node", _choices, key="node_detail")
         row = readings_df[readings_df["node_id"] == node_id].iloc[0]
         rrow = (risks_df[risks_df["node_id"] == node_id]
@@ -500,7 +554,6 @@ with tabs[2]:
             sub_fig.update_layout(height=280, margin=dict(t=40, b=10))
             st.plotly_chart(sub_fig, use_container_width=True, theme=None)
 
-        history = get_node_history(node_id, minutes=10)
         if len(history) > 1:
             hist = pd.DataFrame(history)
             hist["timestamp"] = (pd.to_datetime(hist["timestamp"], utc=True)
@@ -563,9 +616,10 @@ with tabs[3]:
                     f"<span style='color:gray'>Contributors: {tags or 'n/a'}</span>",
                     unsafe_allow_html=True)
         else:
-            if without_a_reading(readings):
+            _unknown = without_an_answer(_rows)
+            if _unknown:
                 st.info("No anomalies in the readings we have. "
-                        f"No good reading now: {name_list(without_a_reading(readings))}.")
+                        f"No good reading or no score now: {name_list(_unknown)}.")
             else:
                 st.success("No anomalies detected — all readings within learned baseline.")
 
@@ -589,11 +643,10 @@ with tabs[4]:
     started = run_meta.get("started_at", "—")
     e4.metric("Run started", started.split("T")[0] if "T" in str(started) else str(started))
 
-    from data.database import count_rows
     t1, t2, t3 = st.columns(3)
-    t1.metric("Total readings", count_rows("sensor_readings"))
-    t2.metric("Total risk scores", count_rows("risk_scores"))
-    t3.metric("Total alerts", count_rows("alerts"))
+    t1.metric("Total readings", stored["sensor_readings"])
+    t2.metric("Total risk scores", stored["risk_scores"])
+    t3.metric("Total alerts", stored["alerts"])
 
     st.markdown("**Export evidence (CSV + JSON):**")
     st.code("python scripts/export_evidence.py", language="bash")
@@ -608,21 +661,29 @@ with tabs[5]:
     status = detect()
     # Provenance is derived from ACTUAL DATA, not driver-library presence. A
     # library being importable does NOT mean a device was read, so the badge is
-    # "hardware" ONLY when a live reading actually carries source=="hardware".
-    _sources_in_view = readings_df["source"].tolist() if not readings_df.empty else []
-    _hardware_reading_present = "hardware" in set(_sources_in_view)
-    _effective_source = effective_source_from_readings(_sources_in_view)
-    st.markdown("**Current node provenance:** " + source_badge_html(_effective_source),
+    # "hardware" ONLY when a reading actually carries source=="hardware". The value
+    # that a silent sensor left behind does too, so its quality stands beside it.
+    _sensors = [r for r in readings if r["source"] == "hardware"]
+    _live = [r["node_id"] for r in _sensors if r["quality_flag"] not in UNREAD]
+    _silent = [r["node_id"] for r in _sensors if r["quality_flag"] in UNREAD]
+    _effective_source = effective_source_from_readings([r["source"] for r in readings])
+    st.markdown("**Current node provenance:** " + source_badge_html(_effective_source)
+                + "".join(quality_badge_html(q)
+                          for q in sorted({r["quality_flag"] for r in _sensors})),
                 unsafe_allow_html=True)
-    if _hardware_reading_present:
+    if _live:
         st.success("A live reading with `source=\"hardware\"` is present — a physical "
                    "device has actually opened and returned data.")
-    elif status["any_physical_sensor_detected"]:
+    if _silent:
+        st.warning(f"The sensor at {name_list([_node_name(n) for n in _silent])} was read "
+                   "before, but there is no good reading from it now. The values shown there "
+                   "are marked and are not live. Check the sensor and its connection.")
+    if not _sensors and status["any_physical_sensor_detected"]:
         st.info("Driver library present — **no device read yet.** The Vernier driver "
                 "library is importable, but no current reading has `source=\"hardware\"`, "
                 "so the live data is still clearly-labelled simulation. A node only emits "
                 "`source=\"hardware\"` once a device actually opens and returns a reading.")
-    else:
+    elif not _sensors:
         st.warning("No physical sensor detected — fallback simulation active. "
                    "The full pipeline still runs.")
     # "platform" is deliberately not shown: the full host platform string (OS
@@ -642,10 +703,10 @@ with tabs[5]:
     if _leaf["rows"]:
         st.dataframe(pd.DataFrame(_leaf["rows"]), hide_index=True, use_container_width=True)
     # The Vernier path is live only if a node other than the leaf's is hardware.
-    _vernier_reading_present = (not readings_df.empty and bool(
-        ((readings_df["source"] == "hardware") & (readings_df["node_id"] != leaf_node_id)).any()))
-    _pathway_state = ("reading a physical device now" if _vernier_reading_present
-                      else "implemented, awaiting a device")
+    _pathway_state = (
+        "reading a physical device now" if set(_live) - {leaf_node_id}
+        else "a device was read before, no good reading from it now"
+        if set(_silent) - {leaf_node_id} else "implemented, awaiting a device")
     st.markdown(
         f"### Vernier adapter pathway ({_pathway_state})\n"
         "- `sensors/vernier_adapter.py` implements the hardware path. When a "
@@ -693,6 +754,4 @@ with tabs[7]:
     render_real_events(colours)
 
 # --- Auto-refresh ---------------------------------------------------------
-if refresh:
-    time.sleep(2)
-    st.rerun()
+_come_back()

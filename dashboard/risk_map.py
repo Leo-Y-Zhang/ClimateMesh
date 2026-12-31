@@ -166,8 +166,9 @@ def _label(node_id: str, x: float, y: float, radius: float, extra: str) -> str:
 def _tip(row: dict, x: float, y: float, radius: float) -> str:
     """The card a mouse gets: score, band, hazard, and where the number comes from."""
     lines = [node_name(row["node_id"]),
+             "no score yet" if row["unscored"] else
              f"{score_text(_score(row.get('score')))} {row['shown']}",
-             f"main hazard: {row.get('dominant_hazard') or 'none'}",
+             f"main hazard: {'none' if row['unscored'] else row.get('dominant_hazard') or 'none'}",
              f"source: {source_label(row.get('source'))}",
              f"data: {quality_label(row['quality'])}"]
     width = max(len(line) for line in lines) * 8.6 + 28
@@ -233,13 +234,14 @@ def risk_map(rows: list[dict], colours: dict[str, str] | None = None,
             continue
         quality = str(row.get("quality_flag") or "ok")
         level = str(row.get("level") or "")
-        places.append(dict(row, quality=quality, shown=shown_band(level, quality), level=level))
+        places.append(dict(row, quality=quality, shown=shown_band(level, quality), level=level,
+                           unscored=level not in colours))
     by_id = {p["node_id"]: p for p in places}
     sources = [p.get("source") for p in places]
     usual = max(set(sources), key=sources.count) if sources else None
     # A place with no row at all is a place without a reading, not a place that is gone.
     places += [{"node_id": n, "quality": "missing", "level": "SAFE", "source": None,
-                "shown": NO_READING} for n in NODES_BY_ID if n not in by_id]
+                "shown": NO_READING, "unscored": False} for n in NODES_BY_ID if n not in by_id]
 
     agreeing = agreeing_neighbours(focus, by_id) if focus in by_id else []
     strong = {tuple(sorted((focus, other))) for other in agreeing}
@@ -256,7 +258,8 @@ def risk_map(rows: list[dict], colours: dict[str, str] | None = None,
     for place in sorted(places, key=lambda p: (_score(p.get("score")), p["node_id"])):
         node, node_id = NODES_BY_ID[place["node_id"]], place["node_id"]
         x, y = project(node["longitude"], node["latitude"])
-        score, unread = _score(place.get("score")), place["quality"] in UNREAD
+        score = _score(place.get("score"))
+        unread = place["quality"] in UNREAD or place["unscored"]
         acting = place["level"] in ACTING
         radius = max(7 + score * 0.12, 13 if unread else 0)
         fill = colours.get(place["level"], UNKNOWN)
@@ -283,6 +286,8 @@ def risk_map(rows: list[dict], colours: dict[str, str] | None = None,
                   f"{band.title()} {lo} to {hi}</span>" for band, lo, hi, _ in BANDS)
     if any(p["quality"] in UNREAD for p in places):
         key += f'<span><i class="key" style="background:{UNKNOWN}"></i>? no good reading now</span>'
+    if any(p["unscored"] for p in places):
+        key += f'<span><i class="key" style="background:{UNKNOWN}"></i>? no score yet</span>'
     key += (f'<span><i class="key-line"></i>neighbours within {NEIGHBOUR_RADIUS_KM:g} km</span>')
     if strong:
         key += (f'<span><i class="key-line agrees" style="border-color:{tone}"></i>'

@@ -20,7 +20,7 @@ from backend.risk_engine import alert_type_for
 from config.nodes import NEIGHBOURS
 from dashboard.accessibility import PALETTES, text_on
 from dashboard.badges import source_badge_html
-from dashboard.formatting import node_name, score_text, short_name
+from dashboard.formatting import database_trouble, node_name, score_text, short_name
 from dashboard.theme import BADGE_CSS
 from dashboard.street_helpers import (
     THEMES,
@@ -40,7 +40,10 @@ from dashboard.street_helpers import (
     SUPPORTING_LABELS,
     subscore_bars,
 )
-from data.database import DB_PATH, get_latest_readings_per_node, get_risk_scores, init_db
+from data.database import (
+    DB_PATH, close, get_latest_readings_per_node, get_risk_scores, init_db,
+)
+from data.quality import check_database
 
 CSS = """
 <style>
@@ -314,18 +317,23 @@ def render() -> None:
     variables = ";".join(f"--{key}:{value}" for key, value in theme.items())
     st.markdown(CSS.replace("<style>", f"<style>:root {{{variables}}}")
                 .replace("</style>", BADGE_CSS + "</style>"), unsafe_allow_html=True)
+    trouble = None
     try:
         init_db()
+        check_database()
         rows = join_nodes(get_latest_readings_per_node(), get_risk_scores())
-    except (sqlite3.Error, OSError):
+    except (sqlite3.Error, OSError, UnicodeError) as problem:
+        close()                    # an open file cannot be deleted on Windows
         rows = []
+        name = Path(os.environ.get("CLIMATE_MESH_DB", DB_PATH)).name
+        trouble = [words.replace("`", "") for words in database_trouble(problem, name)]
     started = st.session_state.setdefault("street_started", time.monotonic())
     elapsed = time.monotonic() - started
     pinned = st.query_params.get("node")
     row = select_node(rows, elapsed, pinned)
     large = " large" if st.query_params.get("large") == "1" else ""
     if not row or not is_fresh(row):
-        words = no_reading_words(row) if row else None
+        words = no_reading_words(row) if row else trouble
         content = (
             f"<h1>{esc(words[0])}</h1><p>{esc(words[1])}</p>" if words else
             "<h1>No fresh data: is the engine running?</h1>"
