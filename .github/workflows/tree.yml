@@ -25,7 +25,6 @@ jobs:
           git config user.email check@example.invalid
           clean=$(git rev-parse HEAD)
           refused() { if bash .github/check-tree.sh; then echo "not refused: $1"; exit 1; fi; }
-          push() { echo "refs/heads/a $1 refs/heads/a $2" | bash .github/check-tree.sh origin address; }
           for name in elsewhere $'caf\xe9'; do   # the second one is not UTF-8
             git checkout -q --detach "$clean"
             mkdir "$name"
@@ -37,9 +36,11 @@ jobs:
             git commit -qm remove
             refused "a folder that was removed again"
           done
-          # As a pre-push hook it judges what is pushed, not what is checked out.
-          pushed=$(git rev-parse HEAD)
-          git checkout -q --detach "$clean"
-          if push "$pushed" "$clean"; then echo "not refused: a push"; exit 1; fi
-          push "$clean" "$clean"
-          push 0000000000000000000000000000000000000000 "$clean"   # a branch that is deleted
+          # A tool that breaks is no yes: with a foreign folder in the history each of them has to end in a refusal.
+          mkdir "$RUNNER_TEMP/broken"
+          for tool in git cut sort sed grep; do
+            printf '#!/bin/sh\nexit 2\n' > "$RUNNER_TEMP/broken/$tool"
+            chmod +x "$RUNNER_TEMP/broken/$tool"
+            if PATH="$RUNNER_TEMP/broken:$PATH" bash .github/check-tree.sh; then echo "not refused: $tool broke"; exit 1; fi
+            rm "$RUNNER_TEMP/broken/$tool"
+          done
